@@ -216,18 +216,11 @@ If you find this work useful, please cite our paper:
 
 ```bibtex
 @inproceedings{zhao2027verima,
-  author    = {Yuxin Zhao and Zhiqin Zhang and Ni Zhang and Jinhai Hu and Zhuoyi Lin and Zhiguang Cao},
   title     = {{VeriMA}: Memory-Enhanced {LLM} Agents for Verilog Code Generation},
+  author    = {Zhao, Yuxin and Zhang, Zhiqin and Zhang, Ni and Hu, Jinhai and Lin, Zhuoyi and Cao, Zhiguang},
   booktitle = {Proceedings of the 33rd ACM SIGKDD Conference on Knowledge Discovery and Data Mining V.1},
-  series    = {KDD '27},
   year      = {2027},
-  month     = aug,
-  numpages  = {11},
-  publisher = {Association for Computing Machinery},
-  address   = {New York, NY, USA},
-  location  = {San Jose, CA, USA},
-  doi       = {10.1145/3862868.3871687},
-  url       = {https://doi.org/10.1145/3862868.3871687}
+  doi       = {10.1145/3862868.3871687}
 }
 ```
 
