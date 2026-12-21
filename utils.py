@@ -8,6 +8,7 @@ from rtl_harness.multimodal.context import active_attachments
 from rtl_harness.multimodal.message_builder import build_user_content
 from rtl_harness.core.sampling import llm_sampling_config
 from token_tracker import log_token_usage
+from rtl_harness.core.model_config import get_profile
 
 
 EMPTY_RESPONSE_RETRIES = 2
@@ -55,6 +56,9 @@ def _user_content(prompt, model):
 
 
 def _openrouter_model_name(model):
+    profile = get_profile(model)
+    if profile is not None:
+        return profile.model_id
     if str(model).lower().startswith("gemini-"):
         return f"google/{model}"
     return model
@@ -68,6 +72,16 @@ def _openrouter_client():
 
 
 def _client_for_model(model):
+    profile = get_profile(model)
+    if profile is not None:
+        return (
+            OpenAI(
+                base_url=profile.base_url,
+                api_key=profile.api_key(),
+                timeout=profile.request_timeout_s,
+            ),
+            False,
+        )
     if model in {"gpt-3.5-turbo", "gpt-4o-mini", "gpt-4o", "gpt-5", "gpt-4-turbo"}:
         return OpenAI(api_key=_required_env("OPENAI_API_KEY")), False
     if model == "llama3.1:8b":

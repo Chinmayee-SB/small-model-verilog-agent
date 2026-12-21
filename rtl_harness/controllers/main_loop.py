@@ -9,6 +9,7 @@ import re
 import platform
 import subprocess
 import sys
+import time
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import datetime
@@ -71,6 +72,7 @@ class HarnessConfig:
     max_local_patch_lines: int = 80
     max_local_patch_ratio: float = 0.25
     run_id: Optional[str] = None
+    resume: bool = False
 
 
 def _slice_from_start_task(tasks: list[str], start_task: Optional[str]) -> list[str]:
@@ -302,7 +304,9 @@ class HarnessController:
             run_id=run_id,
         )
         context.code_dir().mkdir(parents=True, exist_ok=True)
-        self._write_run_config(context, task_ids)
+        resumed = self._load_resume_state(context) if self.config.resume else None
+        if resumed is None:
+            self._write_run_config(context, task_ids)
         configure_token_tracker(
             context.token_usage_path(),
             run_id=run_id,
@@ -328,8 +332,25 @@ class HarnessController:
             for task_id in task_ids
         }
         success_insights: dict[str, tuple[str, str]] = {}
+        finished: list[str] = []
+        if resumed is not None:
+            finished = [t for t in resumed["finished_tasks"] if t in results]
+            for t in finished:
+                results[t] = resumed["result_dic"][t]
+            success_insights.update(
+                {k: tuple(v) for k, v in resumed["success_insights"].items()}
+            )
+            print(
+                f"[resume] {context.run_id}: {len(finished)} of {len(task_ids)} "
+                "tasks already done, skipping them"
+            )
+        self._finished_tasks = list(finished)
+        self._success_insights_ref = success_insights
 
         for task_id in task_ids:
+            if task_id in finished:
+                continue
+            task_started = time.monotonic()
             task = self.benchmarks.loader(self.config.benchmark).load_task(task_id)
             set_token_context(
                 task=task.task_id,
@@ -370,7 +391,9 @@ class HarnessController:
                     memory,
                     success_insights,
                 )
+            task_result["wall_seconds"] = round(time.monotonic() - task_started, 1)
             results[task.task_id] = task_result
+            self._finished_tasks.append(task.task_id)
             self._save_checkpoint(context, results, finished_task=task.task_id)
             task_trace.event("task_end", result=task_result)
 
@@ -1142,13 +1165,37 @@ class HarnessController:
             "max_wave_calls_per_signature": self.config.max_wave_calls_per_signature,
             "timestamp": datetime.now().isoformat(timespec="seconds"),
             "finished_design": finished_task,
+            "finished_tasks": list(getattr(self, "_finished_tasks", [])),
+            "success_insights": {
+                k: list(v)
+                for k, v in getattr(self, "_success_insights_ref", {}).items()
+            },
             "result_dic": result_dic,
         }
-        checkpoint_path.write_text(
+        # Write to a temp file then rename, so a kill mid-write never
+        # leaves a half-written checkpoint behind.
+        tmp_path = checkpoint_path.with_suffix(".json.tmp")
+        tmp_path.write_text(
             json.dumps(payload, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
+        tmp_path.replace(checkpoint_path)
         return checkpoint_path
+
+    def _load_resume_state(self, context: RunContext) -> Optional[dict]:
+        checkpoint_path = context.result_dir / f"{context.run_id}_checkpoint.json"
+        if not checkpoint_path.exists():
+            print(f"[resume] no checkpoint at {checkpoint_path}; starting fresh")
+            return None
+        data = json.loads(checkpoint_path.read_text(encoding="utf-8"))
+        if data.get("model") != context.model or data.get("benchmark") != context.benchmark:
+            raise ValueError(
+                "checkpoint was written for a different model or benchmark: "
+                f"{data.get('model')}/{data.get('benchmark')}"
+            )
+        data.setdefault("finished_tasks", [])
+        data.setdefault("success_insights", {})
+        return data
 
     def _write_run_config(self, context: RunContext, task_ids: list[str]) -> Path:
         context.result_dir.mkdir(parents=True, exist_ok=True)
@@ -1225,7 +1272,9 @@ class HarnessController:
                     "debug_mismatch_count",
                     "final_mismatch_count",
                     "final_scoring_status",
+                    "wall_seconds",
                 ],
+                extrasaction="ignore",
             )
             writer.writeheader()
             for task_id, row in result_dic.items():

@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 
 from rtl_harness.controllers.main_loop import HarnessConfig, HarnessController
+from rtl_harness.core.model_config import get_profile
 
 
 DEFAULT_DESIGN_ARG = "'kmap1','zero'"
@@ -22,11 +23,16 @@ def main() -> None:
         description="Componentized RTL agent harness",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
-    parser.add_argument("--model", default="deepseek-v4-flash")
-    parser.add_argument("--sampling-seed", type=int, default=1)
-    parser.add_argument("--temperature", type=float, default=1.0)
-    parser.add_argument("--top-p", type=float, default=1.0)
-    parser.add_argument("--max-tokens", type=int, default=32768)
+    parser.add_argument(
+        "--model",
+        default="deepseek-v4-flash",
+        help="a profile name from configs/models.toml, or a raw provider model name",
+    )
+    # None means: take the value from the model profile (or the paper default).
+    parser.add_argument("--sampling-seed", type=int, default=None)
+    parser.add_argument("--temperature", type=float, default=None)
+    parser.add_argument("--top-p", type=float, default=None)
+    parser.add_argument("--max-tokens", type=int, default=None)
     parser.add_argument(
         "--benchmark",
         default="RTLLM2",
@@ -131,7 +137,31 @@ def main() -> None:
     parser.add_argument("--max-local-patch-lines", type=int, default=80)
     parser.add_argument("--max-local-patch-ratio", type=float, default=0.25)
     parser.add_argument("--run_id", default=None)
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="with --run_id: skip tasks already finished in that run's checkpoint",
+    )
     args = parser.parse_args()
+    if args.resume and not args.run_id:
+        parser.error("--resume needs --run_id of the run to continue")
+
+    profile = get_profile(args.model)
+    paper = {"sampling_seed": 1, "temperature": 1.0, "top_p": 1.0, "max_tokens": 32768}
+    if profile is not None:
+        paper = {
+            "sampling_seed": profile.seed,
+            "temperature": profile.temperature,
+            "top_p": profile.top_p,
+            "max_tokens": profile.max_tokens,
+        }
+        print(
+            f"[model] profile={profile.name} backend={profile.backend} "
+            f"model_id={profile.model_id} quant={profile.quant or '-'}"
+        )
+    for key in paper:
+        if getattr(args, key) is None:
+            setattr(args, key, paper[key])
 
     design_names = None
     if args.design_name != DEFAULT_DESIGN_ARG:
@@ -179,6 +209,7 @@ def main() -> None:
             max_local_patch_lines=args.max_local_patch_lines,
             max_local_patch_ratio=args.max_local_patch_ratio,
             run_id=args.run_id,
+            resume=args.resume,
         )
     )
     results = controller.run()

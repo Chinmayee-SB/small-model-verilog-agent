@@ -41,3 +41,8 @@ deepseek-v4-flash/
 gemini-2.5-flash/
 claude-sonnet-4.6/
 gpt-4o-mini/
+.venv/
+qwen*-ollama/
+qwen*-mlx/
+qwen*-vllm/
+deepseek-flash/

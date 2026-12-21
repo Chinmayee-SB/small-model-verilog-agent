@@ -1,0 +1,70 @@
+# One place for every model setting. Pick a profile with:
+#   python run_harness.py --model <profile-name> ...
+# All backends speak the OpenAI chat API, so only base_url and model_id change
+# between the Mac (Ollama / MLX), Kaggle (vLLM) and DeepSeek's cloud API.
+#
+# Keys are never stored here: api_key_env names the environment variable that
+# holds the key. Local servers ignore the key.
+#
+# CLI flags (--temperature, --top-p, --max-tokens, --sampling-seed) override
+# the profile values when given.
+
+[defaults]
+temperature = 0.2
+top_p = 0.95
+max_tokens = 4096        # output cap for small models (plan: 4k-8k)
+seed = 1
+request_timeout_s = 600
+
+# ---------- Mac: Ollama (GGUF Q4_K_M) ----------
+# Start the server with a bigger context window than Ollama's default:
+#   OLLAMA_CONTEXT_LENGTH=16384 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve
+[profiles.qwen7b-ollama]
+backend = "ollama"
+base_url = "http://localhost:11434/v1"
+model_id = "qwen2.5-coder:7b-instruct-q4_K_M"
+quant = "Q4_K_M"
+context_length = 16384
+
+[profiles."qwen1.5b-ollama"]
+backend = "ollama"
+base_url = "http://localhost:11434/v1"
+model_id = "qwen2.5-coder:1.5b-instruct-q4_K_M"
+quant = "Q4_K_M"
+context_length = 16384
+
+# ---------- Mac: MLX (optional, mlx_lm.server) ----------
+#   mlx_lm.server --model mlx-community/Qwen2.5-Coder-7B-Instruct-4bit --port 8080
+[profiles.qwen7b-mlx]
+backend = "mlx"
+base_url = "http://localhost:8080/v1"
+model_id = "mlx-community/Qwen2.5-Coder-7B-Instruct-4bit"
+quant = "MLX-4bit"
+
+# ---------- Kaggle / CUDA: vLLM ----------
+#   vllm serve Qwen/Qwen2.5-Coder-7B-Instruct-AWQ --max-model-len 16384 --port 8000
+[profiles.qwen7b-vllm]
+backend = "vllm"
+base_url = "http://localhost:8000/v1"
+model_id = "Qwen/Qwen2.5-Coder-7B-Instruct-AWQ"
+quant = "AWQ-4bit"
+context_length = 16384
+
+[profiles."qwen1.5b-vllm"]
+backend = "vllm"
+base_url = "http://localhost:8000/v1"
+model_id = "Qwen/Qwen2.5-Coder-1.5B-Instruct-AWQ"
+quant = "AWQ-4bit"
+context_length = 16384
+
+# ---------- Big model: DeepSeek's own API (costs money) ----------
+# Paper settings (Appendix A.1): temperature 1.0, top_p 1.0, max_tokens 32768.
+[profiles.deepseek-flash]
+backend = "deepseek"
+base_url = "https://api.deepseek.com"
+model_id = "deepseek-flash"
+api_key_env = "DEEPSEEK_API_KEY"
+paid = true
+temperature = 1.0
+top_p = 1.0
+max_tokens = 32768
