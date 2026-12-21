@@ -131,6 +131,7 @@ def getMyRefine(
     fixed_context="",
     repair_context="",
     syntax_locked=False,
+    knowledge_allowed=True,
 ):
     max_iteration = 3
     syntax_log = ""
@@ -139,6 +140,7 @@ def getMyRefine(
     history_design = []
     knowledge_results = None
     knowledge_enabled = should_use_knowledge(spec) if use_knowledge is None else use_knowledge
+    knowledge_enabled = knowledge_enabled and knowledge_allowed
 
     for iteration in range(1, max_iteration + 1):
         if knowledge_enabled and knowledge_results is None:
@@ -215,7 +217,10 @@ Use this log to fix only the necessary syntax, interface, and Verilog-2005 compl
         )
         if syntax_locked:
             refine_code = locked_base_code
-        if not knowledge_enabled:
+        # Upstream switched RAG on here even when knowledge was disabled for
+        # the run, which crashed refine without Pinecone keys and skipped the
+        # syntax-repair loop. Only escalate when knowledge is allowed.
+        if not knowledge_enabled and knowledge_allowed:
             knowledge_enabled = True
             print("Enable refine knowledge RAG after syntax failure.")
 

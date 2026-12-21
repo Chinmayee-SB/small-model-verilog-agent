@@ -17,6 +17,7 @@ class RefineAgent:
         fixed_context: str = "",
         repair_context: str = "",
         syntax_locked: bool = False,
+        knowledge_allowed: bool = True,
     ) -> str:
         from refine import getMyRefine
 
@@ -32,6 +33,7 @@ class RefineAgent:
                 fixed_context=fixed_context,
                 repair_context=repair_context,
                 syntax_locked=syntax_locked,
+                knowledge_allowed=knowledge_allowed,
             )
         except Exception as exc:  # noqa: BLE001 - evaluator can provide objective feedback
             print(f"[Refine fallback] refinement failed: {type(exc).__name__}: {exc}")

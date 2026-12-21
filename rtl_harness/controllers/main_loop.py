@@ -748,6 +748,7 @@ class HarnessController:
                     fixed_context=fixed_context,
                     repair_context=repair_context,
                     syntax_locked=syntax_locked,
+                    knowledge_allowed=self.config.enable_knowledge,
                 )
                 set_token_context(phase="")
             else:
