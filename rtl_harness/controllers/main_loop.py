@@ -19,7 +19,7 @@ from typing import Optional
 from token_tracker import configure_token_tracker, set_token_context
 from rtl_harness.core.sampling import configure_llm_sampling, llm_sampling_config
 
-from rtl_harness.agents.candidate import CandidateSelectionAgent
+from rtl_harness.agents.candidate import CandidateSelectionAgent, extract_generation_code
 from rtl_harness.agents.generation import InitialGenerationAgent
 from rtl_harness.agents.insight import InsightAgent
 from rtl_harness.agents.knowledge import KnowledgeAgent
@@ -642,7 +642,14 @@ class HarnessController:
                     set_token_context(phase="")
                     candidate_id, rtl_code = selection.candidate_id, selection.rtl_code
                 else:
-                    candidate_id, rtl_code = "llm_answer", answer
+                    # Upstream passed the raw chat answer (markdown fences and
+                    # prose) to iverilog here, so every run with candidate
+                    # selection off failed syntax. Extract the code block, and
+                    # keep the raw answer only if it already looks like bare RTL.
+                    candidate_id = "llm_answer"
+                    rtl_code = extract_generation_code(answer)
+                    if not rtl_code and "```" not in answer and "endmodule" in answer:
+                        rtl_code = answer.strip()
                     selection = None
                 trace.event(
                     "candidate_selected",
