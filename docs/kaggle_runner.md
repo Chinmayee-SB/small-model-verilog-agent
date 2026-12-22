@@ -89,3 +89,16 @@ python scripts/kaggle_jobs.py quota
 - With `--no-all-memory`, reflection is off, so each outer attempt reruns the
   same generation prompt with no feedback; traces show the same code
   evaluated in every attempt.
+
+## Second run (`p2test_qwen7b_rtllm10_refl`): reflection on, cross-task memory off
+
+- Still 2/10 (RAM, ROM). With reflection on, tasks that failed syntax now get
+  different code on each retry (adder_8bit, adder_16bit, LFSR, adder_32bit),
+  but none passed. Tasks that compile but fail the test are kept and patched
+  by wave debug ("syntax_lock"); the 7B's patches did not reduce mismatches,
+  so the harness rolled back to the first version each time. The loop works
+  as designed; the model can't make the fixes.
+- 8 workers (4 per GPU): model time still ~11 min, because the slowest task
+  (adder_32bit, 645 s) sets the end time. Ten tasks are too few to measure
+  throughput; a full 50-task run is needed for that.
+- Setup is ~8 min per session, 6 of it `pip install vllm`.
