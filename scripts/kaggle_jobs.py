@@ -218,7 +218,8 @@ def cmd_push(args) -> None:
     except subprocess.CalledProcessError:
         # First push for this run: the dataset does not exist yet.
         kaggle("datasets", "create", "-p", str(ds), "-r", "skip")
-    timeout = int(SESSION_LIMIT_HOURS * 3600)
+    # Kill the session soon after the planned budget, so a hang can't burn a full 12 h of quota.
+    timeout = int(min(SESSION_LIMIT_HOURS, float(job.get("budget_hours", 11.0)) + 1.0) * 3600)
     kaggle("kernels", "push", "-p", str(base / "kernel"), "--accelerator", job.get("accelerator", "NvidiaTeslaT4"), "-t", str(timeout))
     print(f"pushed. Check with: python scripts/kaggle_jobs.py status {args.run_id} {args.chunk}")
 
