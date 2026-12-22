@@ -39,11 +39,22 @@ def sh(cmd: str, check: bool = True) -> int:
     return subprocess.run(cmd, shell=True, check=check).returncode
 
 
-def find_bundle() -> Path:
-    hits = glob.glob("/kaggle/input/**/code.tar.gz", recursive=True)
-    if not hits:
-        sys.exit("code.tar.gz not found under /kaggle/input; is the code dataset attached?")
-    return Path(hits[0])
+def unpack_bundle(workdir: Path) -> None:
+    """Unpack the code bundle. Kaggle auto-extracts .tar.gz uploads, so also accept
+    an already-extracted tree (the folder holding job.json and run_harness.py)."""
+    hits = glob.glob("/kaggle/input/**/code.bundle", recursive=True) or glob.glob(
+        "/kaggle/input/**/code.tar.gz", recursive=True
+    )
+    if hits and Path(hits[0]).is_file():
+        with tarfile.open(hits[0]) as tar:
+            tar.extractall(workdir)
+        return
+    for jf in glob.glob("/kaggle/input/**/job.json", recursive=True):
+        root = Path(jf).parent
+        if (root / "run_harness.py").exists():
+            shutil.copytree(root, workdir, dirs_exist_ok=True)
+            return
+    sys.exit("code bundle not found under /kaggle/input; is the code dataset attached?")
 
 
 def wait_for_server(url: str, timeout_s: int = 1200) -> None:
@@ -73,8 +84,7 @@ def main() -> None:
         workdir = Path("/kaggle/working/code")
         out = Path(args.out or "/kaggle/working/out")
         workdir.mkdir(parents=True, exist_ok=True)
-        with tarfile.open(find_bundle()) as tar:
-            tar.extractall(workdir)
+        unpack_bundle(workdir)
     os.chdir(workdir)
     job = json.loads(Path(args.job or "job.json").read_text())
     out.mkdir(parents=True, exist_ok=True)

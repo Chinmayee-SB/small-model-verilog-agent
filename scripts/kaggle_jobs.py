@@ -162,7 +162,8 @@ def cmd_package(args) -> Path:
 
     archive = base / "head.tar"
     subprocess.run(["git", "archive", "--format=tar", "-o", str(archive), "HEAD"], cwd=REPO, check=True)
-    with tarfile.open(ds / "code.tar.gz", "w:gz") as out, tarfile.open(archive) as src:
+    # Named .bundle, not .tar.gz: Kaggle auto-extracts known archive types.
+    with tarfile.open(ds / "code.bundle", "w:gz") as out, tarfile.open(archive) as src:
         for member in src.getmembers():
             out.addfile(member, src.extractfile(member) if member.isfile() else None)
         job_bytes = json.dumps({**job, "git_commit": commit}, indent=2).encode()
@@ -221,6 +222,7 @@ def cmd_push(args) -> None:
     # A new dataset version takes a little while to process; a kernel pushed
     # before it is ready runs without its data source.
     import time
+    time.sleep(30)  # status can still report the previous version as ready
     for _ in range(60):
         state = kaggle("datasets", "status", dataset_id(job), capture=True).strip().lower()
         if "ready" in state:
