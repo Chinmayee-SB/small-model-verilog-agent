@@ -142,6 +142,24 @@ def main() -> None:
         action="store_true",
         help="with --run_id: skip tasks already finished in that run's checkpoint",
     )
+    parser.add_argument(
+        "--memory-mode",
+        default="online",
+        choices=["online", "frozen", "off"],
+        help="online = VeriMA (learn during the run); frozen = read-only bank (test time); off = M0",
+    )
+    parser.add_argument("--memory-bank", default=None, help="JSONL bank of lessons (M1-M6)")
+    parser.add_argument(
+        "--memory-token-cap",
+        type=int,
+        default=600,
+        help="max approx. tokens of retrieved memory per prompt, same for every condition",
+    )
+    parser.add_argument(
+        "--memory-export",
+        default=None,
+        help="write this run's lessons from solved tasks to a JSONL bank (to build M1)",
+    )
     args = parser.parse_args()
     if args.resume and not args.run_id:
         parser.error("--resume needs --run_id of the run to continue")
@@ -210,6 +228,10 @@ def main() -> None:
             max_local_patch_ratio=args.max_local_patch_ratio,
             run_id=args.run_id,
             resume=args.resume,
+            memory_mode=args.memory_mode,
+            memory_bank=Path(args.memory_bank) if args.memory_bank else None,
+            memory_token_cap=args.memory_token_cap,
+            memory_export=Path(args.memory_export) if args.memory_export else None,
         )
     )
     results = controller.run()

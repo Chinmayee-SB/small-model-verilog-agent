@@ -11,12 +11,12 @@ import subprocess
 import sys
 import time
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from token_tracker import configure_token_tracker, set_token_context
+from token_tracker import configure_token_tracker, set_token_context, task_totals
 from rtl_harness.core.sampling import configure_llm_sampling, llm_sampling_config
 
 from rtl_harness.agents.candidate import CandidateSelectionAgent, extract_generation_code
@@ -28,11 +28,14 @@ from rtl_harness.agents.reflection import ReflectionAgent
 from rtl_harness.agents.wave_debug import WaveDebugAgentPair
 from rtl_harness.benchmarks import BenchmarkRegistry
 from rtl_harness.core.run_context import RunContext, make_run_id
+from rtl_harness.core.model_config import get_profile
+from rtl_harness.core.embeddings import embedding_model_name
 from rtl_harness.core.task import AttemptRecord, EvaluationResult, HarnessTask
 from rtl_harness.core.trace import TraceLogger
 from rtl_harness.context import build_verification_contract
 from rtl_harness.evaluators import EvaluatorRegistry
 from rtl_harness.memory.store import JsonlMemoryStore
+from rtl_harness.memory.bank import MemoryBank, cap_lessons, export_bank, format_lessons
 from rtl_harness.multimodal import multimodal_context
 
 
@@ -73,6 +76,13 @@ class HarnessConfig:
     max_local_patch_ratio: float = 0.25
     run_id: Optional[str] = None
     resume: bool = False
+    # Cross-task memory. online = VeriMA (lessons from solved tasks in this run
+    # are added as the run goes); frozen = read-only bank, nothing is added;
+    # off = no cross-task memory (M0).
+    memory_mode: str = "online"
+    memory_bank: Optional[Path] = None
+    memory_token_cap: int = 600
+    memory_export: Optional[Path] = None
 
 
 def _slice_from_start_task(tasks: list[str], start_task: Optional[str]) -> list[str]:
@@ -110,6 +120,18 @@ def _format_success_insights(success_insights: dict[str, tuple[str, str]]) -> st
     if len(lines) <= 2:
         return ""
     return "\n".join(lines) + "\n"
+
+
+def _fail_stage(result: dict) -> str:
+    """Where the task ended up: pass, generation, syntax, function, function_after_debug."""
+    if result.get("func_success"):
+        return "pass"
+    status = str(result.get("final_scoring_status", ""))
+    if status in {"no_candidate_code", "not_run"}:
+        return "generation"
+    if not result.get("syntax_success"):
+        return "syntax"
+    return "function_after_debug" if result.get("entered_wave_debug") else "function"
 
 
 def _code_hash(code: str) -> str:
@@ -242,6 +264,15 @@ class HarnessController:
             raise ValueError("wave_debug_mode must be 'pair' or 'single'")
         if config.task_order not in {"original", "reverse", "random"}:
             raise ValueError("task_order must be 'original', 'reverse', or 'random'")
+        if config.memory_mode not in {"online", "frozen", "off"}:
+            raise ValueError("memory_mode must be 'online', 'frozen' or 'off'")
+        if config.memory_mode == "frozen" and config.memory_bank is None:
+            raise ValueError("memory_mode 'frozen' needs memory_bank")
+        self.memory_bank = (
+            MemoryBank(config.memory_bank)
+            if config.memory_bank is not None and config.memory_mode != "off"
+            else None
+        )
         if config.max_tokens <= 0:
             raise ValueError("max_tokens must be positive")
         if not 0.0 <= config.temperature <= 2.0:
@@ -392,12 +423,26 @@ class HarnessController:
                     success_insights,
                 )
             task_result["wall_seconds"] = round(time.monotonic() - task_started, 1)
+            totals = task_totals(task.task_id)
+            task_result.update(
+                {
+                    "llm_calls": int(totals["llm_calls"]),
+                    "prompt_tokens": int(totals["prompt_tokens"]),
+                    "completion_tokens": int(totals["completion_tokens"]),
+                    "llm_seconds": round(totals["llm_seconds"], 1),
+                    "calls_at_cap": int(totals["calls_at_cap"]),
+                    "fail_stage": _fail_stage(task_result),
+                }
+            )
             results[task.task_id] = task_result
             self._finished_tasks.append(task.task_id)
             self._save_checkpoint(context, results, finished_task=task.task_id)
             task_trace.event("task_end", result=task_result)
 
         self._write_summary_csv(context, results)
+        if self.config.memory_export is not None:
+            n = export_bank(success_insights, self.config.memory_export, source=self.config.model)
+            print(f"[memory] exported {n} lessons to {self.config.memory_export}")
         return results
 
     def _run_task(
@@ -519,16 +564,14 @@ class HarnessController:
         for attempt_id in range(1, self.config.max_outer_iterations + 1):
             outer_attempts = attempt_id
             set_token_context(task=task.task_id, phase="")
-            insight_prompt = (
-                _format_success_insights(success_insights)
-                if self.config.enable_insight
-                else ""
-            )
+            insight_prompt, lesson_ids = self._memory_prompt(task, success_insights)
             if insight_prompt:
                 trace.event(
                     "insight_context_used",
                     attempt_id=attempt_id,
                     prior_task_count=len(success_insights),
+                    memory_mode=self.config.memory_mode,
+                    lesson_ids=lesson_ids,
                 )
                 memory.append(
                     "insight_context",
@@ -1008,7 +1051,11 @@ class HarnessController:
                         "benchmark_dir": final_eval.raw.get("benchmark_dir", ""),
                     },
                 )
-                if final_eval.function_pass and self.config.enable_insight:
+                if (
+                    final_eval.function_pass
+                    and self.config.enable_insight
+                    and self.config.memory_mode == "online"
+                ):
                     set_token_context(phase="insight")
                     insight_text = self.insight_agent.run(history=history, model=context.model)
                     set_token_context(phase="")
@@ -1133,6 +1180,29 @@ class HarnessController:
             "final_scoring_status": final_eval.status if final_eval else "not_run",
         }
 
+    def _memory_prompt(
+        self, task: HarnessTask, success_insights: dict[str, tuple[str, str]]
+    ) -> tuple[str, list[str]]:
+        """Build the cross-task memory block under one token budget."""
+        if not self.config.enable_insight or self.config.memory_mode == "off":
+            return "", []
+        cap = self.config.memory_token_cap
+        lessons: list[tuple[str, str]] = []
+        if self.memory_bank is not None:
+            lessons += [
+                (l.id, l.text)
+                for l in self.memory_bank.retrieve(task.spec, token_cap=cap)
+            ]
+        if self.config.memory_mode == "online":
+            used = sum(len(t) // 4 for _, t in lessons)
+            recent = [
+                (tid, (text or "").strip())
+                for tid, (_, text) in list(success_insights.items())[-8:]
+                if (text or "").strip()
+            ]
+            lessons += cap_lessons(recent, max(0, cap - used))
+        return format_lessons(lessons), [lid for lid, _ in lessons]
+
     def _save_checkpoint(
         self,
         context: RunContext,
@@ -1171,6 +1241,9 @@ class HarnessController:
             "max_local_patch_lines": self.config.max_local_patch_lines,
             "max_local_patch_ratio": self.config.max_local_patch_ratio,
             "max_wave_calls_per_signature": self.config.max_wave_calls_per_signature,
+            "memory_mode": self.config.memory_mode,
+            "memory_bank": str(self.config.memory_bank or ""),
+            "memory_token_cap": self.config.memory_token_cap,
             "timestamp": datetime.now().isoformat(timespec="seconds"),
             "finished_design": finished_task,
             "finished_tasks": list(getattr(self, "_finished_tasks", [])),
@@ -1218,6 +1291,11 @@ class HarnessController:
             "max_tasks": self.config.max_tasks,
             "start_task": self.config.start_task,
             "sampling": llm_sampling_config(),
+            "harness_config": json.loads(json.dumps(asdict(self.config), default=str)),
+            "model_profile": json.loads(
+                json.dumps(asdict(get_profile(self.config.model)) if get_profile(self.config.model) else None)
+            ),
+            "embeddings": embedding_model_name(),
             "task_order": self.config.task_order,
             "task_seed": self.config.task_seed,
             "realbench_system": self.config.realbench_system,
@@ -1281,6 +1359,12 @@ class HarnessController:
                     "final_mismatch_count",
                     "final_scoring_status",
                     "wall_seconds",
+                    "llm_calls",
+                    "prompt_tokens",
+                    "completion_tokens",
+                    "llm_seconds",
+                    "calls_at_cap",
+                    "fail_stage",
                 ],
                 extrasaction="ignore",
             )

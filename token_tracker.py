@@ -24,10 +24,18 @@ _FIELDNAMES = [
     "prompt_tokens",
     "completion_tokens",
     "total_tokens",
+    "llm_seconds",
+    "finish_reason",
 ]
 
 _state = threading.local()
 _default_path = Path("result") / "token_usage.csv"
+_task_totals: Dict[str, Dict[str, float]] = {}
+
+
+def task_totals(task: str) -> Dict[str, float]:
+    """Per-task sums of LLM calls, tokens and seconds since the process started."""
+    return dict(_task_totals.get(task, {"llm_calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "llm_seconds": 0.0, "calls_at_cap": 0}))
 
 
 def configure_token_tracker(path: str | Path, **context: Any) -> None:
@@ -77,6 +85,8 @@ def log_token_usage(
     model: str,
     usage: Any,
     phase: Optional[str] = None,
+    seconds: Optional[float] = None,
+    finish_reason: Optional[str] = None,
     **context: Any,
 ) -> None:
     """Append one token-usage row. Missing usage fields are recorded as 0."""
@@ -101,12 +111,29 @@ def log_token_usage(
         "prompt_tokens": _usage_value(usage, "prompt_tokens"),
         "completion_tokens": _usage_value(usage, "completion_tokens"),
         "total_tokens": _usage_value(usage, "total_tokens"),
+        "llm_seconds": "" if seconds is None else round(seconds, 2),
+        "finish_reason": finish_reason or "",
     }
+    totals = _task_totals.setdefault(
+        str(row["task"]),
+        {"llm_calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "llm_seconds": 0.0, "calls_at_cap": 0},
+    )
+    totals["llm_calls"] += 1
+    totals["prompt_tokens"] += row["prompt_tokens"]
+    totals["completion_tokens"] += row["completion_tokens"]
+    totals["llm_seconds"] += seconds or 0.0
+    totals["calls_at_cap"] += int(finish_reason == "length")
 
     path.parent.mkdir(parents=True, exist_ok=True)
     write_header = not path.exists()
+    fieldnames = _FIELDNAMES
+    if not write_header:
+        # Keep appending in the file's own column layout (older runs lack the
+        # newer columns), so a resumed run never misaligns rows.
+        with path.open(newline="", encoding="utf-8") as existing:
+            fieldnames = next(csv.reader(existing), _FIELDNAMES) or _FIELDNAMES
     with path.open("a", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=_FIELDNAMES)
+        writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
         if write_header:
             writer.writeheader()
         writer.writerow(row)

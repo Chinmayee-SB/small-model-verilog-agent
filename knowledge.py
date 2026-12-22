@@ -55,6 +55,11 @@ def parse_queries(text):
 
 
 def getKnowledge(query_text, mymodel, mytop_k=5):
+    if not queryPinecone.knowledge_available():
+        # Skip the two LLM calls (query rewrite + summary) when there is no
+        # knowledge source at all.
+        print("[knowledge] no knowledge source configured; skipping retrieval")
+        return ""
     history = [
         {
             "role": "system",

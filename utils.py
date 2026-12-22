@@ -1,5 +1,6 @@
 import os
 import re
+import time
 
 from openai import OpenAI
 from scipy.special import comb
@@ -35,6 +36,12 @@ def _append_empty_recovery(prompt, attempt):
         + "Return the required answer now. If code is requested, return one complete fenced Verilog code block. "
         + "If JSON is requested, return one complete fenced JSON code block. Do not return an empty message.\n"
     )
+
+
+def _finish_reason(response):
+    if not getattr(response, "choices", None):
+        return ""
+    return getattr(response.choices[0], "finish_reason", "") or ""
 
 
 def _choice_content(response):
@@ -73,6 +80,10 @@ def _openrouter_client():
 
 def _client_for_model(model):
     profile = get_profile(model)
+    if profile is not None and profile.backend == "stub":
+        from rtl_harness.core.stub_llm import StubClient
+
+        return StubClient(), False
     if profile is not None:
         return (
             OpenAI(
@@ -115,8 +126,14 @@ def askLLM(prompt, mymodel):
                     "ignore": ["deepinfra/fp4", "morph"],
                 }
             }
+        started = time.monotonic()
         response = client.chat.completions.create(**request_kwargs)
-        log_token_usage(model=mymodel, usage=getattr(response, "usage", None))
+        log_token_usage(
+            model=mymodel,
+            usage=getattr(response, "usage", None),
+            seconds=time.monotonic() - started,
+            finish_reason=_finish_reason(response),
+        )
         content = _choice_content(response)
         if not _is_empty_response(content):
             return content
@@ -141,8 +158,15 @@ def askLLM_with_history(prompt, history, mymodel):
                     "ignore": ["deepinfra/fp4", "morph"],
                 }
             }
+        started = time.monotonic()
         response = client.chat.completions.create(**request_kwargs)
-        log_token_usage(model=mymodel, usage=getattr(response, "usage", None), phase="history")
+        log_token_usage(
+            model=mymodel,
+            usage=getattr(response, "usage", None),
+            phase="history",
+            seconds=time.monotonic() - started,
+            finish_reason=_finish_reason(response),
+        )
         content = _choice_content(response)
         if not _is_empty_response(content):
             return content

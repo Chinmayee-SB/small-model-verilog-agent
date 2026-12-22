@@ -1,0 +1,99 @@
+"""Frozen memory banks (M1–M6) with a fixed retrieved-token budget.
+
+A bank is a JSONL file, one lesson per line:
+
+    {"id": "...", "text": "lesson text", "design_class": "fsm",
+     "bug_class": "reset", "source": "deepseek-flash", "verified": true}
+
+Only "id" and "text" are required. Lessons are ranked by embedding similarity
+to the task spec and added until the token budget is used up, so every memory
+condition gets the same amount of context.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Optional
+
+from rtl_harness.core.embeddings import VectorStore
+
+
+def approx_tokens(text: str) -> int:
+    # ~4 characters per token for English/Verilog with the Qwen tokenizer.
+    return max(1, len(text) // 4)
+
+
+@dataclass
+class RetrievedLesson:
+    id: str
+    text: str
+    score: float
+
+
+class MemoryBank:
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        self.entries = [
+            json.loads(line)
+            for line in self.path.read_text(encoding="utf-8").split("\n")
+            if line.strip()
+        ]
+        for i, e in enumerate(self.entries):
+            e.setdefault("id", f"lesson_{i}")
+            if not str(e.get("text", "")).strip():
+                raise ValueError(f"{self.path}: entry {e['id']} has no text")
+        self._store: Optional[VectorStore] = None
+
+    def _index(self) -> VectorStore:
+        if self._store is None:
+            self._store = VectorStore.build(self.entries, text_key="text")
+        return self._store
+
+    def retrieve(self, query: str, token_cap: int, top_k: int = 20) -> list[RetrievedLesson]:
+        if not self.entries or token_cap <= 0:
+            return []
+        picked, used = [], 0
+        for score, entry in self._index().query(query, top_k=top_k):
+            cost = approx_tokens(entry["text"])
+            if used + cost > token_cap:
+                continue
+            picked.append(RetrievedLesson(entry["id"], entry["text"].strip(), score))
+            used += cost
+        return picked
+
+
+def cap_lessons(lessons: list[tuple[str, str]], token_cap: int) -> list[tuple[str, str]]:
+    """Keep (id, text) pairs, newest last, within token_cap (drops oldest first)."""
+    kept, used = [], 0
+    for lesson_id, text in reversed(lessons):
+        cost = approx_tokens(text)
+        if used + cost > token_cap:
+            continue
+        kept.append((lesson_id, text))
+        used += cost
+    return list(reversed(kept))
+
+
+def format_lessons(lessons: list[tuple[str, str]]) -> str:
+    if not lessons:
+        return ""
+    lines = [
+        "\n[Lessons from memory]",
+        "These lessons come from other, previously solved design tasks. Use them only when relevant; do not copy unrelated RTL.",
+    ]
+    lines += [f"- {text}" for _, text in lessons]
+    return "\n".join(lines) + "\n"
+
+
+def export_bank(success_insights: dict[str, tuple[str, str]], path: Path, source: str) -> int:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    n = 0
+    with path.open("w", encoding="utf-8") as f:
+        for task_id, (_, text) in success_insights.items():
+            if (text or "").strip():
+                f.write(json.dumps({"id": task_id, "text": text.strip(), "source": source}, ensure_ascii=False) + "\n")
+                n += 1
+    return n

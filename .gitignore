@@ -46,3 +46,4 @@ qwen*-ollama/
 qwen*-mlx/
 qwen*-vllm/
 deepseek-flash/
+data/indexes/

@@ -1,3 +1,4 @@
+from pathlib import Path
 
 import json
 import numpy as np
@@ -91,6 +92,17 @@ Sample output:
 This module implements a 4-bit counter that increments on each positive clock edge and resets to zero when it reaches a count of 9 or receives an external reset signal.
 """
     answer = askLLM(second_query, mymodel)
+    from rtl_harness.core.embeddings import VectorStore
+
+    index_path = Path(os.environ.get("RTL_DESIGN_INDEX", "data/indexes/rtl_designs"))
+    if VectorStore.exists(index_path):
+        # Local index built by scripts/build_rtl_index.py with the configured
+        # embedding model (no OpenAI call).
+        hits = VectorStore.load(index_path).query(answer, top_k=1)
+        if not hits:
+            return "", ""
+        record = hits[0][1]
+        return record["id"], record["verilog_code"]
     query_embedding = embedding(answer)
     results = database.query(query_embedding)
     totalcandidate, totalcode = results[0]["code_id"],results[0]["rtl_code"]
