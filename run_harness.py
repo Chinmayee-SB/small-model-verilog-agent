@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 from rtl_harness.controllers.main_loop import HarnessConfig, HarnessController
@@ -48,6 +49,17 @@ def main() -> None:
         help="RealBench module task group",
     )
     parser.add_argument("--max_tasks", type=int, default=None)
+    parser.add_argument(
+        "--task-file",
+        default=None,
+        help="file with one task id per line (or a JSON list); overrides --design_name",
+    )
+    parser.add_argument(
+        "--stop-after-minutes",
+        type=float,
+        default=None,
+        help="start no new task after this many minutes (finish the current one, then exit cleanly)",
+    )
     parser.add_argument("--start_task", default=None)
     parser.add_argument(
         "--task_order",
@@ -184,6 +196,11 @@ def main() -> None:
     design_names = None
     if args.design_name != DEFAULT_DESIGN_ARG:
         design_names = parse_design_names(args.design_name)
+    if args.task_file:
+        text = Path(args.task_file).read_text(encoding="utf-8").strip()
+        design_names = (
+            json.loads(text) if text.startswith("[") else [t.strip() for t in text.splitlines() if t.strip()]
+        )
 
     controller = HarnessController(
         HarnessConfig(
@@ -228,6 +245,7 @@ def main() -> None:
             max_local_patch_ratio=args.max_local_patch_ratio,
             run_id=args.run_id,
             resume=args.resume,
+            stop_after_minutes=args.stop_after_minutes,
             memory_mode=args.memory_mode,
             memory_bank=Path(args.memory_bank) if args.memory_bank else None,
             memory_token_cap=args.memory_token_cap,

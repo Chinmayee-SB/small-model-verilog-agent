@@ -27,7 +27,7 @@ All model settings live in `configs/models.toml`. Pass a profile name as
 `qwen1.5b-vllm`, `deepseek-flash` (paid, needs `DEEPSEEK_API_KEY`) or `stub`
 (offline tests). CLI sampling flags override the profile.
 
-The default output cap is 3,072 tokens. The largest RTLLM v2 reference design
+The default output cap is 3,072 tokens. It is provisional: it was sized from RTLLM v2 reference designs, and the plan tunes settings on the dev set only, so confirm it there (Phase 5). The largest RTLLM v2 reference design
 is 1,691 Qwen tokens; every answer that hit the old 4,096 cap was a repetition
 loop with no `endmodule`.
 

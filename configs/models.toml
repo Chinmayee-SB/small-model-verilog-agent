@@ -12,7 +12,7 @@
 [defaults]
 temperature = 0.2
 top_p = 0.95
-max_tokens = 3072        # output cap: ~1.8x the largest RTLLM v2 reference (1,691 tokens); capped answers seen so far were repetition loops
+max_tokens = 3072        # PROVISIONAL output cap, sized from RTLLM v2 references (largest 1,691 tokens); confirm on the dev set in Phase 5
 seed = 1
 request_timeout_s = 600
 

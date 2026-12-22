@@ -76,6 +76,7 @@ class HarnessConfig:
     max_local_patch_ratio: float = 0.25
     run_id: Optional[str] = None
     resume: bool = False
+    stop_after_minutes: Optional[float] = None
     # Cross-task memory. online = VeriMA (lessons from solved tasks in this run
     # are added as the run goes); frozen = read-only bank, nothing is added;
     # off = no cross-task memory (M0).
@@ -378,9 +379,19 @@ class HarnessController:
         self._finished_tasks = list(finished)
         self._success_insights_ref = success_insights
 
+        run_started = time.monotonic()
         for task_id in task_ids:
             if task_id in finished:
                 continue
+            if (
+                self.config.stop_after_minutes is not None
+                and time.monotonic() - run_started > self.config.stop_after_minutes * 60
+            ):
+                print(
+                    f"[time limit] {self.config.stop_after_minutes} min reached; "
+                    f"stopping before {task_id}. Rerun with --resume to continue."
+                )
+                break
             task_started = time.monotonic()
             task = self.benchmarks.loader(self.config.benchmark).load_task(task_id)
             set_token_context(

@@ -1,1 +1,2 @@
 pytest>=8.0
+kaggle>=2.0

@@ -47,3 +47,8 @@ qwen*-mlx/
 qwen*-vllm/
 deepseek-flash/
 data/indexes/
+kaggle_build/
+kaggle_results/
+kaggle_local_out/
+tasks_*.txt
+stub/

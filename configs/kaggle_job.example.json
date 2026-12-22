@@ -1,0 +1,16 @@
+{
+  "run_id": "e2_qwen7b_m0_rtllm",
+  "profile": "qwen7b-vllm",
+  "benchmark": "RTLLM2",
+  "tasks": null,
+  "harness_args": ["--no-all-knowledge", "--memory-mode", "off"],
+  "gpus": 2,
+  "workers_per_gpu": 4,
+  "est_seconds_per_task": 120,
+  "budget_hours": 11.0,
+  "setup_hours": 0.5,
+  "accelerator": "NvidiaTeslaT4",
+  "vllm_pip": "vllm",
+  "vllm_args": ["--dtype", "half", "--max-model-len", "16384", "--gpu-memory-utilization", "0.90", "--seed", "1"],
+  "preflight": true
+}

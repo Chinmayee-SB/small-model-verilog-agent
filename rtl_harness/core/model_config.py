@@ -66,7 +66,9 @@ def get_profile(name: str) -> Optional[ModelProfile]:
     return ModelProfile(
         name=name,
         backend=merged["backend"],
-        base_url=merged["base_url"],
+        # RTL_BASE_URL lets a job runner point one profile at different
+        # servers (e.g. one vLLM server per GPU) without editing the config.
+        base_url=os.environ.get("RTL_BASE_URL") or merged["base_url"],
         model_id=merged["model_id"],
         api_key_env=merged.get("api_key_env"),
         temperature=float(merged.get("temperature", 1.0)),
