@@ -81,11 +81,12 @@ def main() -> None:
         workdir = Path.cwd()
         out = Path(args.out or "kaggle_local_out")
     else:
-        workdir = Path("/kaggle/working/code")
+        workdir = Path("/tmp/verima_code")  # outside /kaggle/working, so it is not saved as output
         out = Path(args.out or "/kaggle/working/out")
         workdir.mkdir(parents=True, exist_ok=True)
         unpack_bundle(workdir)
     os.chdir(workdir)
+    sys.path.insert(0, str(workdir))  # this script runs from /kaggle/src, not the repo
     job = json.loads(Path(args.job or "job.json").read_text())
     out.mkdir(parents=True, exist_ok=True)
     run_id = job["run_id"]
