@@ -70,3 +70,22 @@ python scripts/kaggle_jobs.py quota
    records session hours; Kaggle's settings page is the authority).
 5. The 10-task Phase 0 run should give the same pass/fail as on the Mac,
    allowing for sampling differences between Ollama and vLLM.
+
+## First real run (2026-12-22, `p2test_qwen7b_rtllm10`)
+
+- Works end to end: install (~6 min, mostly `pip install vllm`), preflight,
+  2 vLLM servers, 4 shards, pull, merge. 10 tasks took 10.6 min of model
+  time; the whole session was about 19 min.
+- Kaggle's Icarus is 12.0 (Mac: 13.0). All 50 RTLLM v2 references pass on it.
+- vLLM 0.35 loaded the AWQ model with Marlin kernels on the T4, but logged
+  "Using Transformers modeling backend" rather than its native Qwen2 path.
+  Generation was ~27 tok/s per request with only 2 requests per GPU, far
+  below the 300 tok/s assumed. Next: more workers per GPU, and check why the
+  native backend was not used.
+- `session_hours` in the ledger starts after setup, so it undercounts by the
+  install time (~8 min per session).
+- Result: 2/10 (RAM, ROM) vs 4/10 on the Mac. adder_8bit and adder_bcd passed
+  on the Mac at the first try and failed here; one sample per task is noisy.
+- With `--no-all-memory`, reflection is off, so each outer attempt reruns the
+  same generation prompt with no feedback; traces show the same code
+  evaluated in every attempt.
