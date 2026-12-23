@@ -56,3 +56,5 @@ stub/
 # Phase 3 dev benchmark generated from VerilogDB (do not commit: upstream licences)
 data/VDB_DEV/
 data/VDB_DEV_WAVE/
+kaggle/prefilltest/prefill_test.py
+kaggle/speedtest/speed_test.py
