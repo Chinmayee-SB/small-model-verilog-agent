@@ -5,7 +5,8 @@ On Kaggle it:
   2. installs Icarus Verilog, vLLM and Python deps,
   3. checks the testbenches with the reference designs (preflight),
   4. starts one vLLM server per GPU,
-  5. runs the harness in parallel shards, each with its own run id and
+  5. runs every (variant, task) pair from a shared work queue on
+     gpus x workers_per_gpu workers; each item has a fixed run id and
      --resume, so a stopped job continues where it left off,
   6. writes everything to /kaggle/working/out as it goes.
 
@@ -66,6 +67,97 @@ def wait_for_server(url: str, timeout_s: int = 1200) -> None:
         except Exception:  # noqa: BLE001 - server still starting
             time.sleep(10)
     raise RuntimeError(f"model server at {url} did not come up in {timeout_s}s")
+
+
+def is_online(args: list[str]) -> bool:
+    if "--no-all-memory" in args or "--no_insight" in args:
+        return False
+    if "--memory-mode" in args:
+        return args[args.index("--memory-mode") + 1] == "online"
+    return True  # the harness default
+
+
+def variants_of(job: dict) -> list[dict]:
+    """Experiments packed into this session. All share the model servers.
+    Without "variants" the job is one experiment, named "main"."""
+    out = []
+    for v in job.get("variants") or [{"name": "main", "harness_args": []}]:
+        name = v["name"]
+        if not name.replace("-", "").isalnum():
+            raise SystemExit(f"variant name {name!r}: use letters, digits and '-' only")
+        out.append({"name": name, "harness_args": [*job.get("harness_args", []), *v.get("harness_args", [])]})
+    return out
+
+
+def run_work_queue(job: dict, urls: list[str], out: Path) -> list[int]:
+    """Run every (variant, task) pair on a pool of workers.
+
+    Frozen/off memory: each task is its own harness process with run id
+    <run>_<variant>_t<i>, pulled from a shared queue, slowest tasks first (from
+    job["task_cost"] when given). A worker picks the next task as soon as it is
+    free, so one slow task no longer holds up a whole shard, and many packed
+    experiments keep the GPUs busy. Online memory must see tasks in order, so
+    such a variant runs as one sequential process (<run>_<variant>_s0).
+    Each run id is fixed and uses --resume, so a rerun skips finished work.
+    """
+    import queue
+    import threading
+
+    run_id = job["run_id"]
+    tasks = job["tasks"]
+    cost = job.get("task_cost") or {}
+    deadline = time.time() + 60 * float(job.get("stop_after_minutes", 660))
+    n_workers = max(1, job.get("workers_per_gpu", 1) * max(1, len(urls) or 1))
+
+    items = []  # (cost, run id, task list, args)
+    for v in variants_of(job):
+        if is_online(v["harness_args"]):
+            items.append((float("inf"), f"{run_id}_{v['name']}_s0", tasks, v["harness_args"]))
+        else:
+            for i, t in enumerate(tasks):
+                items.append((float(cost.get(t, 0)), f"{run_id}_{v['name']}_t{i}", [t], v["harness_args"]))
+    items.sort(key=lambda x: -x[0])
+    q: "queue.Queue" = queue.Queue()
+    for it in items:
+        q.put(it)
+    log(f"{len(items)} work items ({len(variants_of(job))} variant(s) x {len(tasks)} tasks) on {n_workers} workers")
+
+    codes: list[int] = []
+    lock = threading.Lock()
+
+    def worker(w: int) -> None:
+        env = dict(os.environ)
+        if urls:
+            env["RTL_BASE_URL"] = urls[w % len(urls)]
+        while True:
+            try:
+                _, rid, ts, hargs = q.get_nowait()
+            except queue.Empty:
+                return
+            if time.time() > deadline:
+                log(f"time budget reached; leaving {rid} for a rerun")
+                continue
+            task_file = Path(f"tasks_{rid}.txt")
+            task_file.write_text("\n".join(ts) + "\n")
+            left = max(1, int((deadline - time.time()) / 60))
+            cmd = [sys.executable, "-u", "run_harness.py", "--model", job["profile"],
+                   "--benchmark", job["benchmark"], "--task-file", str(task_file),
+                   "--run_id", rid, "--resume", "--stop-after-minutes", str(left), *hargs]
+            with open(out / "logs" / f"{rid}.log", "w") as fh:
+                rc = subprocess.run(cmd, env=env, stdout=fh, stderr=subprocess.STDOUT).returncode
+            with lock:
+                codes.append(rc)
+                done = len(codes)
+            if rc != 0 or done % 10 == 0 or done == len(items):
+                log(f"[{done}/{len(items)}] {rid} rc={rc}")
+
+    (out / "logs").mkdir(parents=True, exist_ok=True)
+    threads = [threading.Thread(target=worker, args=(w,)) for w in range(n_workers)]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join()
+    return codes
 
 
 def main() -> None:
@@ -141,50 +233,29 @@ def main() -> None:
             wait_for_server(url)
         log("model servers ready")
 
-    # Shard tasks across workers. Each shard keeps a fixed run id so --resume works.
-    n_shards = max(1, job.get("workers_per_gpu", 1) * max(1, len(urls) or 1))
-    tasks = job["tasks"]
-    procs = []
-    for s in range(n_shards):
-        shard_tasks = tasks[s::n_shards]
-        if not shard_tasks:
-            continue
-        shard_id = f"{run_id}_s{s}"
-        task_file = Path(f"tasks_{shard_id}.txt")
-        task_file.write_text("\n".join(shard_tasks) + "\n")
-        env = dict(os.environ)
-        if urls:
-            env["RTL_BASE_URL"] = urls[s % len(urls)]
-        cmd = [sys.executable, "-u", "run_harness.py", "--model", job["profile"],
-               "--benchmark", job["benchmark"], "--task-file", str(task_file),
-               "--run_id", shard_id, "--resume",
-               "--stop-after-minutes", str(job.get("stop_after_minutes", 660)),
-               *job["harness_args"]]
-        log(f"shard {s}: {len(shard_tasks)} tasks -> {shard_id}")
-        procs.append(subprocess.Popen(cmd, env=env, stdout=open(out / f"{shard_id}.log", "w"), stderr=subprocess.STDOUT))
-
-    codes = [p.wait() for p in procs]
+    codes = run_work_queue(job, urls, out)
     for srv in servers:
         srv.send_signal(signal.SIGINT)
 
     # Copy results out (Kaggle only keeps /kaggle/working).
     res_out = out / "result"
     res_out.mkdir(parents=True, exist_ok=True)
-    for f in glob.glob(f"result/{run_id}_s*"):
-        shutil.copy(f, res_out)
-    for d in glob.glob(f"result/harness_traces/{run_id}_s*"):
+    for f in glob.glob(f"result/{run_id}_*"):
+        if Path(f).is_file():
+            shutil.copy(f, res_out)
+    for d in glob.glob(f"result/harness_traces/{run_id}_*"):
         shutil.copytree(d, res_out / "harness_traces" / Path(d).name, dirs_exist_ok=True)
-    for d in glob.glob(f"{job['profile']}/{run_id}_s*"):
+    for d in glob.glob(f"{job['profile']}/{run_id}_*"):
         shutil.copytree(d, out / "generated" / Path(d).name, dirs_exist_ok=True)
     meta.update(
         {
             "finished_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "session_hours": round((time.time() - started) / 3600, 3),
-            "shard_exit_codes": codes,
+            "exit_codes_nonzero": sum(1 for c in codes if c), "work_items_done": len(codes),
         }
     )
     (out / "job_meta.json").write_text(json.dumps(meta, indent=2))
-    log(f"done in {meta['session_hours']} h; shard exit codes {codes}")
+    log(f"done in {meta['session_hours']} h; {len(codes)} items, {meta['exit_codes_nonzero']} non-zero exits")
 
 
 if __name__ == "__main__":

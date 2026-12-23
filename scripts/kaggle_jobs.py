@@ -115,17 +115,20 @@ def cmd_plan(args) -> None:
     gpus = int(spec.get("gpus", 2))
     workers = int(spec.get("workers_per_gpu", 4))
     shards = gpus * workers
-    if shards > 1 and memory_is_online(spec["harness_args"]) and not spec.get("allow_online_sharding"):
-        sys.exit(
-            "Online memory learns across tasks in order, so it cannot be split across parallel workers. "
-            "Use --memory-mode frozen/off, or set gpus=1, workers_per_gpu=1."
-        )
+    variants = spec.get("variants") or [{"name": "main", "harness_args": []}]
+    for v in variants:
+        if not v["name"].replace("-", "").isalnum():
+            sys.exit(f"variant name {v['name']!r}: use letters, digits and '-' only")
+        if memory_is_online([*spec.get("harness_args", []), *v.get("harness_args", [])]):
+            print(f"note: variant {v['name']} uses online memory; it runs its tasks in order on one worker")
+    if spec.get("cost_from"):
+        spec["task_cost"] = task_costs(spec["cost_from"])
     budget_h = float(spec.get("budget_hours", 11.0))
     if budget_h >= SESSION_LIMIT_HOURS:
         sys.exit(f"budget_hours must stay under Kaggle's {SESSION_LIMIT_HOURS} h session limit")
     est = float(spec["est_seconds_per_task"])
     setup_h = float(spec.get("setup_hours", 0.5))
-    per_chunk = max(1, int((budget_h - setup_h) * 3600 * shards / est))
+    per_chunk = max(1, int((budget_h - setup_h) * 3600 * shards / est / len(variants)))
     chunks = [tasks[i : i + per_chunk] for i in range(0, len(tasks), per_chunk)]
     out_dir = JOBS / run_id
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -139,9 +142,9 @@ def cmd_plan(args) -> None:
             "stop_after_minutes": int((budget_h - setup_h) * 60),
         }
         chunk_path(run_id, k).write_text(json.dumps(job, indent=2))
-    est_h = len(tasks) * est / shards / 3600
+    est_h = len(tasks) * len(variants) * est / shards / 3600
     print(
-        f"{run_id}: {len(tasks)} tasks -> {len(chunks)} chunk(s) of <= {per_chunk} tasks; "
+        f"{run_id}: {len(variants)} variant(s) x {len(tasks)} tasks -> {len(chunks)} chunk(s) of <= {per_chunk} tasks; "
         f"{shards} workers; est. {est_h:.1f} h of model time + {setup_h} h setup per chunk"
     )
 
@@ -283,49 +286,75 @@ def cmd_quota(args) -> None:
     print("Kaggle's own counter (kaggle.com > Settings) is the authority; this ledger only sees pulled runs.")
 
 
-def _collect(run_id: str) -> tuple[dict[str, dict], list[str]]:
-    rows: dict[str, dict] = {}
-    summary_name = re.compile(rf"^{re.escape(run_id)}_c\d+_s\d+\.csv$")
-    for f in sorted(RESULTS.glob(f"{run_id}/c*/**/result/{run_id}_c*_s*.csv")):
-        if not summary_name.match(f.name):
-            continue  # skip *_token_usage.csv
-        for r in csv.DictReader(f.open()):
-            rows[r["design_name"]] = r
-    # Shards stopped by the time limit have no CSV yet; fall back to checkpoints.
-    for f in sorted(RESULTS.glob(f"{run_id}/c*/**/result/{run_id}_c*_s*_checkpoint.json")):
-        ck = json.loads(f.read_text())
-        for t in ck.get("finished_tasks", []):
-            rows.setdefault(t, {"design_name": t, **ck["result_dic"][t]})
+# Summary CSVs: <run>_c<k>[_<variant>]_(s|t)<n>.csv. No variant = "main" (older runs).
+def _summary_re(run_id: str) -> re.Pattern:
+    return re.compile(rf"^{re.escape(run_id)}_c\d+(?:_(?P<v>[A-Za-z0-9-]+))?_[st]\d+(?P<ck>_checkpoint\.json|\.csv)$")
+
+
+def _collect(run_id: str) -> tuple[dict[str, dict[str, dict]], list[str]]:
+    """rows[variant][task] for every pulled result, and the planned task list."""
+    rows: dict[str, dict[str, dict]] = {}
+    pat = _summary_re(run_id)
+    files = sorted(RESULTS.glob(f"{run_id}/c*/**/result/{run_id}_c*"))
+    for f in files:
+        m = pat.match(f.name)
+        if m and m["ck"] == ".csv":
+            for r in csv.DictReader(f.open()):
+                rows.setdefault(m["v"] or "main", {})[r["design_name"]] = r
+    # Items stopped by the time limit have no CSV yet; fall back to checkpoints.
+    for f in files:
+        m = pat.match(f.name)
+        if m and m["ck"] != ".csv":
+            ck = json.loads(f.read_text())
+            for t in ck.get("finished_tasks", []):
+                rows.setdefault(m["v"] or "main", {}).setdefault(t, {"design_name": t, **ck["result_dic"][t]})
     planned = []
     for f in sorted((JOBS / run_id).glob("chunk_*.json")):
         planned += json.loads(f.read_text())["tasks"]
     return rows, planned
 
 
+def task_costs(run_id: str) -> dict[str, float]:
+    """Per-task wall seconds from an earlier pulled run, to start slow tasks first."""
+    rows, _ = _collect(run_id)
+    cost: dict[str, float] = {}
+    for per_task in rows.values():
+        for t, r in per_task.items():
+            try:
+                cost[t] = max(cost.get(t, 0.0), float(r.get("wall_seconds") or 0))
+            except ValueError:
+                pass
+    return cost
+
+
 def cmd_merge(args) -> None:
     rows, planned = _collect(args.run_id)
     if not rows:
         sys.exit(f"no pulled results for {args.run_id} under {RESULTS}")
-    out = REPO / "result" / f"{args.run_id}_merged.csv"
-    out.parent.mkdir(exist_ok=True)
-    fields = list(next(iter(rows.values())).keys())
-    with out.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
-        w.writeheader()
-        for t in planned:
-            if t in rows:
-                w.writerow(rows[t])
-    passed = sum(int(r.get("func_success", 0) or 0) for r in rows.values())
-    missing = [t for t in planned if t not in rows]
-    print(f"{args.run_id}: {len(rows)}/{len(planned)} tasks done, {passed} passed -> {out}")
-    if missing:
-        print(f"{len(missing)} missing: {', '.join(missing[:10])}{' ...' if len(missing) > 10 else ''}")
-        print(f"rerun them with: python scripts/kaggle_jobs.py rerun-missing {args.run_id}")
+    for variant, per_task in sorted(rows.items()):
+        name = args.run_id if variant == "main" else f"{args.run_id}_{variant}"
+        out = REPO / "result" / f"{name}_merged.csv"
+        out.parent.mkdir(exist_ok=True)
+        fields = list(next(iter(per_task.values())).keys())
+        with out.open("w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
+            w.writeheader()
+            for t in planned:
+                if t in per_task:
+                    w.writerow(per_task[t])
+        passed = sum(int(r.get("func_success", 0) or 0) for r in per_task.values())
+        missing = [t for t in planned if t not in per_task]
+        print(f"{name}: {len(per_task)}/{len(planned)} tasks done, {passed} passed -> {out}")
+        if missing:
+            print(f"  {len(missing)} missing: {', '.join(missing[:10])}{' ...' if len(missing) > 10 else ''}")
+    if any(t not in per for per in rows.values() for t in planned):
+        print(f"rerun missing tasks with: python scripts/kaggle_jobs.py rerun-missing {args.run_id}")
 
 
 def cmd_rerun_missing(args) -> None:
     rows, planned = _collect(args.run_id)
-    missing = [t for t in planned if t not in rows]
+    variants = [v["name"] for v in (json.loads(sorted((JOBS / args.run_id).glob("chunk_*.json"))[0].read_text()).get("variants") or [{"name": "main"}])]
+    missing = [t for t in planned if any(t not in rows.get(v, {}) for v in variants)]
     if not missing:
         print("nothing missing")
         return

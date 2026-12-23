@@ -50,6 +50,28 @@ python scripts/kaggle_jobs.py quota
 - **pull** downloads `/kaggle/working/out` into `kaggle_results/<run>/c<k>/`
   and appends the session hours to `kaggle_jobs/ledger.csv`.
 
+## Packing several experiments into one session
+
+A spec can list `variants`; each one adds its own `harness_args` to the
+shared ones. All variants use the same model servers:
+
+```json
+"harness_args": ["--no-all-knowledge", "--memory-mode", "frozen"],
+"variants": [
+  {"name": "bankA-seed1", "harness_args": ["--memory-bank", "banks/a.jsonl", "--sampling-seed", "1"]},
+  {"name": "bankA-seed2", "harness_args": ["--memory-bank", "banks/a.jsonl", "--sampling-seed", "2"]}
+],
+"cost_from": "base_qwen7b_rtllm50_refl"
+```
+
+- Every (variant, task) pair is one work item with run id
+  `<run>_c<k>_<variant>_t<i>`. Workers pull items from a shared queue, slowest
+  first (`cost_from` reads per-task times from an earlier pulled run), so one
+  slow task no longer holds up the rest.
+- A variant with online memory runs as one item that does its tasks in order.
+- `merge` writes one `result/<run>_<variant>_merged.csv` per variant.
+- Variant names: letters, digits and `-` only.
+
 ## Rules
 
 - Parallel workers only work with memory that does not change during the run
