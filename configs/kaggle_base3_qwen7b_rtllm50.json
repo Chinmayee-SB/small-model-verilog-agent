@@ -1,0 +1,57 @@
+{
+  "run_id": "base3_qwen7b_rtllm50",
+  "profile": "qwen7b-vllm",
+  "benchmark": "RTLLM2",
+  "tasks": null,
+  "harness_args": [
+    "--no-all-knowledge",
+    "--memory-mode",
+    "off",
+    "--max-tokens",
+    "4096"
+  ],
+  "gpus": 2,
+  "workers_per_gpu": 16,
+  "est_seconds_per_task": 1000,
+  "budget_hours": 3.0,
+  "setup_hours": 0.5,
+  "accelerator": "NvidiaTeslaT4",
+  "vllm_pip": "vllm",
+  "vllm_args": [
+    "--dtype",
+    "half",
+    "--max-model-len",
+    "16384",
+    "--gpu-memory-utilization",
+    "0.90",
+    "--seed",
+    "1",
+    "--generation-config",
+    "vllm"
+  ],
+  "preflight": true,
+  "variants": [
+    {
+      "name": "seed2",
+      "harness_args": [
+        "--sampling-seed",
+        "2"
+      ]
+    },
+    {
+      "name": "seed3",
+      "harness_args": [
+        "--sampling-seed",
+        "3"
+      ]
+    },
+    {
+      "name": "seed4",
+      "harness_args": [
+        "--sampling-seed",
+        "4"
+      ]
+    }
+  ],
+  "cost_from": "base_qwen7b_rtllm50_refl"
+}
