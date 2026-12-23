@@ -1,0 +1,507 @@
+{
+ "summary": {
+  "tasks": 80,
+  "mutants": 183,
+  "caught": 175,
+  "rate": 0.956,
+  "weak_tasks": []
+ },
+ "per_task": [
+  {
+   "id": "ux_round2pInf_p1_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "pipeline_arithmetic_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "counter4p_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "strawman_rx_fsm_1",
+   "total": 5,
+   "caught": 4,
+   "missed": [
+    "~"
+   ]
+  },
+  {
+   "id": "moore_sequence_detector_ol_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "write_submodule_1",
+   "total": 3,
+   "caught": 2,
+   "missed": [
+    "=="
+   ]
+  },
+  {
+   "id": "random_generator_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "model_buck_boost_l2_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "seq_1010_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "rest_divider_1",
+   "total": 4,
+   "caught": 3,
+   "missed": [
+    "<(?![=<])"
+   ]
+  },
+  {
+   "id": "synchronous_counter_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "mod16_counter_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "b04_1",
+   "total": 3,
+   "caught": 3,
+   "missed": []
+  },
+  {
+   "id": "rcn_fifo_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "MULTCU_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "io1bit_unq4_2",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "Processing_unit_1",
+   "total": 5,
+   "caught": 4,
+   "missed": [
+    "1'b0"
+   ]
+  },
+  {
+   "id": "data_sampling_1",
+   "total": 3,
+   "caught": 3,
+   "missed": []
+  },
+  {
+   "id": "CCMControl_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "seq_110_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "dvsd_4bit_binary_counter_2",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "UniversalBinary_counter_1",
+   "total": 5,
+   "caught": 5,
+   "missed": []
+  },
+  {
+   "id": "Control_Unit_Top_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "sequential_ckt_1",
+   "total": 4,
+   "caught": 4,
+   "missed": []
+  },
+  {
+   "id": "Mooreno_1011_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "systolic_1",
+   "total": 5,
+   "caught": 5,
+   "missed": []
+  },
+  {
+   "id": "request_resolver_1",
+   "total": 6,
+   "caught": 5,
+   "missed": [
+    "(?<!&)&(?!&)"
+   ]
+  },
+  {
+   "id": "store_weight_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "re_level1_cal_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "pattern_detector_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "D_FF_4",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "shift_register_pipeline_operations_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "mtx_arbiter_1",
+   "total": 5,
+   "caught": 5,
+   "missed": []
+  },
+  {
+   "id": "b07_1",
+   "total": 3,
+   "caught": 3,
+   "missed": []
+  },
+  {
+   "id": "repeat5_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "validateOutput_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "FSM_RX_1",
+   "total": 3,
+   "caught": 3,
+   "missed": []
+  },
+  {
+   "id": "ArbBalanceRR_1",
+   "total": 5,
+   "caught": 5,
+   "missed": []
+  },
+  {
+   "id": "div_int_2",
+   "total": 3,
+   "caught": 3,
+   "missed": []
+  },
+  {
+   "id": "newspaper_vm_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "D_FF_set_reset_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "orderExecutedParser_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "Control_module_1",
+   "total": 3,
+   "caught": 3,
+   "missed": []
+  },
+  {
+   "id": "fsm_seq_detect_non_overlap_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "reg_enrs_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "seq_1010_overlap_10",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "tff_fsm_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "yapay_zeka_yazmac_obegi_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "gray_to_binary_4",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "bit_4shift_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "Check_Branch_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "Equality_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "encryption_module_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "cabac_ulow_1bin_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "SDP_C_leading_sign_17_0_1",
+   "total": 3,
+   "caught": 3,
+   "missed": []
+  },
+  {
+   "id": "binarytobcd_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "cabac_bina_BSleft_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "SDP_Y_INP_leading_sign_23_0_1",
+   "total": 3,
+   "caught": 3,
+   "missed": []
+  },
+  {
+   "id": "FP32_ADD_mgc_shift_bl_v4_1",
+   "total": 4,
+   "caught": 3,
+   "missed": [
+    "\\+(?!\\+)"
+   ]
+  },
+  {
+   "id": "NV_NVDLA_SDP_HLS_prelu_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "BMU_1",
+   "total": 3,
+   "caught": 3,
+   "missed": []
+  },
+  {
+   "id": "jboothMultiplier_14",
+   "total": 3,
+   "caught": 3,
+   "missed": []
+  },
+  {
+   "id": "aes_main_mux_42_32_1_1_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "sp_mux4_8_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "fpadd_altbarrel_shift_aeb_1",
+   "total": 3,
+   "caught": 3,
+   "missed": []
+  },
+  {
+   "id": "mult_dec_1",
+   "total": 3,
+   "caught": 3,
+   "missed": []
+  },
+  {
+   "id": "NV_NVDLA_HLS_saturate_1",
+   "total": 3,
+   "caught": 3,
+   "missed": []
+  },
+  {
+   "id": "multiplier_4bit_5",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "cla_16bit_1",
+   "total": 3,
+   "caught": 3,
+   "missed": []
+  },
+  {
+   "id": "SMM_1",
+   "total": 3,
+   "caught": 2,
+   "missed": [
+    "=="
+   ]
+  },
+  {
+   "id": "Hazard_Unit_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "CONTROL_UNIT_1",
+   "total": 3,
+   "caught": 2,
+   "missed": [
+    "<(?![=<])"
+   ]
+  },
+  {
+   "id": "PE_DectoBCD_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "branch_logic_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "msrv32_ALU_1",
+   "total": 4,
+   "caught": 4,
+   "missed": []
+  },
+  {
+   "id": "adder_tree_15_2",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "DecodeChan_1",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "LogicalRShifter_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  },
+  {
+   "id": "comp_data_2",
+   "total": 2,
+   "caught": 2,
+   "missed": []
+  },
+  {
+   "id": "Comparater_n_bit_1",
+   "total": 1,
+   "caught": 1,
+   "missed": []
+  }
+ ]
+}

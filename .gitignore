@@ -52,3 +52,7 @@ kaggle_results/
 kaggle_local_out/
 tasks_*.txt
 stub/
+
+# Phase 3 dev benchmark generated from VerilogDB (do not commit: upstream licences)
+data/VDB_DEV/
+data/VDB_DEV_WAVE/

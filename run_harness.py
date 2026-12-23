@@ -37,7 +37,7 @@ def main() -> None:
     parser.add_argument(
         "--benchmark",
         default="RTLLM2",
-        choices=["RTLLM2", "verilogEval", "realbench_module"],
+        choices=["RTLLM2", "verilogEval", "realbench_module", "VDB_DEV"],
     )
     parser.add_argument("--data_dir", default=r"data/verilog_Eval_v2/dataset_dumpall")
     parser.add_argument("--design_name", default=DEFAULT_DESIGN_ARG)

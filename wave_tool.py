@@ -48,6 +48,11 @@ class SimpleDiGraph:
         return iter(self._pred.get(node, set()))
 
 
+
+# Benchmarks whose testbenches follow the RTLLM_V2_WAVE layout
+# (<design>_tb, dut / ref_model instances, <port>_ref / <port>_dut).
+RTLLM2_STYLE = {"RTLLM2", "VDB_DEV"}
+
 def _toplogic_tree_traverse(
     self,
     network_G: SimpleDiGraph,
@@ -464,19 +469,19 @@ def tabular_via_dataframe(
     vcd = VCDVCD(vcd_path)
     n_row = vcd.endtime + 1
     n_col = len(vcd.signals)
-    matrix_dtype = object if benchmark == 'RTLLM2' else float
+    matrix_dtype = object if benchmark in RTLLM2_STYLE else float
     matrix = np.full((n_row, n_col), np.nan, dtype=matrix_dtype)
     for e, ref in enumerate(vcd.signals):
         symbol = vcd.references_to_ids[ref]
         for ts, signal in vcd.data[symbol].tv:
             try:
-                if benchmark == 'RTLLM2':
+                if benchmark in RTLLM2_STYLE:
                     signal = str(signal).strip()
                     matrix[ts, e] = signal if re.fullmatch(r"[01]+", signal) else "-999"
                 else:
                     matrix[ts, e] = int(signal) if signal.isdigit() else -999
             except Exception:
-                matrix[ts, e] = "-999" if benchmark == 'RTLLM2' else -999
+                matrix[ts, e] = "-999" if benchmark in RTLLM2_STYLE else -999
 
     transformed_signals = []
     if benchmark == 'verilogEval':
@@ -493,7 +498,7 @@ def tabular_via_dataframe(
                 transformed_signals.append(_insert_field_before_bracket(signal_fields[-1], "_ref"))
             else:
                 transformed_signals.append(signal_fields[-2] + "_" + signal_fields[-1])
-    elif benchmark == 'RTLLM2':
+    elif benchmark in RTLLM2_STYLE:
         dut_instances = {"uut", "dut"}
         ref_instances = {"ref_module", "ref_model"}
         for signal in vcd.signals:
@@ -513,7 +518,7 @@ def tabular_via_dataframe(
     assert len(transformed_signals) == n_col
 
     df = pd.DataFrame(matrix, columns=[i.split(".")[-1] for i in transformed_signals])
-    if benchmark == 'RTLLM2':
+    if benchmark in RTLLM2_STYLE:
         clock_candidates = ["clk", "CLK", "clock", "clk_tb", "wclk", "rclk", "clk_a", "clk_b"]
         clock_col = next((col for col in clock_candidates if col in df.columns), None)
         if clock_col is not None:
@@ -542,7 +547,7 @@ def tabular_via_dataframe(
         for i in df.columns
         if any((j in i and ("_dut" in i or "_ref" in i)) for j in mismatch_columns)
     ]
-    if benchmark == 'RTLLM2':
+    if benchmark in RTLLM2_STYLE:
         mismatch_columns = [i for i in mismatch_columns if i in df.columns]
         ori_mismatch_columns_dut = [i for i in ori_mismatch_columns_dut if i in df.columns]
         ori_mismatch_columns_ref = [i for i in ori_mismatch_columns_ref if i in df.columns]
@@ -562,14 +567,14 @@ def tabular_via_dataframe(
         df = pd.concat([first_row, tail_rows])[-window_size:]
     else:
         df = pd.concat([first_row, tail_rows])
-    if benchmark == 'RTLLM2' and df.empty:
+    if benchmark in RTLLM2_STYLE and df.empty:
         start = max(0, offset - window_size)
         end = offset + window_size
         df = df.loc[start:end][mismatch_columns].drop_duplicates(keep="first")
         future_rows = df
-    if benchmark == 'RTLLM2' and df.empty:
+    if benchmark in RTLLM2_STYLE and df.empty:
         return "[Warning] No waveform rows were found near the RTLLM2 mismatch timestamp.\n"
-    if benchmark == 'RTLLM2':
+    if benchmark in RTLLM2_STYLE:
         df = _rtllm2_map_dataframe(df, _rtllm2_table_value_to_hex)
     else:
         df = df.astype(int).astype(str).applymap(
@@ -582,20 +587,20 @@ def tabular_via_dataframe(
         for s_ref in ori_mismatch_columns_ref:
             if get_raw_signal_name(s_ref) != get_raw_signal_name(s_dut):
                 continue
-            if benchmark == 'RTLLM2' and (s_ref not in df.columns or s_dut not in df.columns):
+            if benchmark in RTLLM2_STYLE and (s_ref not in df.columns or s_dut not in df.columns):
                 continue
             if df.empty:
                 continue
             if df[s_ref].iloc[-1] != df[s_dut].iloc[-1]:
                 different_at_last = True
                 break
-    if not different_at_last and (benchmark != 'RTLLM2' or df.shape[0] > 1):
+    if not different_at_last and (benchmark not in RTLLM2_STYLE or df.shape[0] > 1):
         df = df.drop(df.index[-1])
 
     df = df.sort_index(axis=1)
     df.index.names = ["time(ns)"]
     binary_string_mismatch = {}
-    if benchmark == 'RTLLM2' and df.empty:
+    if benchmark in RTLLM2_STYLE and df.empty:
         return "[Warning] No RTLLM2 waveform rows remained after mismatch-window filtering.\n"
     for ms in mismatch_columns:
         if ms not in ori_mismatch_columns_dut and ms not in ori_mismatch_columns_ref:
@@ -626,7 +631,7 @@ def tabular_via_dataframe(
         df = pd.concat([first_row, tail_rows, future_rows])
         if df.shape[0] > window_size + 2:
             df = df[-(window_size + 2) :]
-        if benchmark == 'RTLLM2':
+        if benchmark in RTLLM2_STYLE:
             df = _rtllm2_map_dataframe(df, _rtllm2_table_value_to_hex)
         else:
             df = df.astype(int).astype(str).applymap(
@@ -967,7 +972,7 @@ def get_tabular(
             return gen_func(
             benchmark, design, str(tmp_vcd_path), offset, mismatch_columns, window_size, ori_mismatch_columns
         )
-        elif benchmark == 'RTLLM2':
+        elif benchmark in RTLLM2_STYLE:
             return gen_func(
             benchmark, design, str(tmp_vcd_path), offset, mismatch_columns, window_size, ori_mismatch_columns
         )
@@ -1167,7 +1172,7 @@ def waveform_trace_tool(
     if trace_level <= 1:
         return "[Error] trace_level should be larger than 1."
 
-    if benchmark == 'RTLLM2' and _is_timeout_log(simulation_log):
+    if benchmark in RTLLM2_STYLE and _is_timeout_log(simulation_log):
         input_ports = _get_input_ports(verilog_code)
         output_ports = _get_output_ports(verilog_code)
         waveform_table_str = _format_timeout_waveform_table(

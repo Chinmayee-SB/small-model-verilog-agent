@@ -1,0 +1,66 @@
+{
+ "input_records": 38417,
+ "input_ids_sha1": "a6137782e390c1fecd7b0097db9be39f0e437723",
+ "seed": 20261223,
+ "filter_counts": {
+  "dup_code": 6928,
+  "no_compile": 15228,
+  "leak_group": 2151,
+  "cell_library": 6901,
+  "no_code": 152,
+  "include": 203,
+  "not_single_module": 18,
+  "kept": 6836,
+  "build_dropped_near_dev": 78,
+  "dev_rejected_weak_tb": 55
+ },
+ "dev_not_ok_reasons": {
+  "size": 2290,
+  "short_description": 2190,
+  "constant_outputs": 510,
+  "other_clock": 499,
+  "selftest_fail": 346,
+  "too_wide": 59,
+  "yosys": 42,
+  "mostly_x": 15,
+  "system_task": 6,
+  "no_output": 6,
+  "inout": 5,
+  "selftest_sim_timeout": 4
+ },
+ "dev_candidates": {
+  "sequential": 399,
+  "combinational": 363
+ },
+ "build": {
+  "records": 6609,
+  "groups": 5228,
+  "testable": 708,
+  "with_description": 4440
+ },
+ "dev": {
+  "tasks": 80,
+  "sequential": 48,
+  "combinational": 32
+ },
+ "leak": {
+  "criteria": {
+   "code_sim_5gram_jaccard": 0.5,
+   "spec_sim_word_jaccard": 0.5,
+   "dev_build_near_dup_jaccard": 0.5,
+   "spec_containment": 0.85,
+   "name_fuzzy_ratio": 0.88
+  },
+  "leaked_groups": 203,
+  "leaked_records": 1639,
+  "by_reason": {
+   "name=ref_module": 727,
+   "name=task": 784,
+   "name_fuzzy": 343,
+   "code_sim": 87,
+   "spec_contain": 64,
+   "exact_code": 23
+  },
+  "max_code_sim_kept": 0.487
+ }
+}

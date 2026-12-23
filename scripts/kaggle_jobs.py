@@ -177,6 +177,13 @@ def cmd_package(args) -> Path:
         out.addfile(info, io.BytesIO(job_bytes))
         if (REPO / "data" / "indexes").exists():
             out.add(REPO / "data" / "indexes", arcname="data/indexes")
+        # Generated, git-ignored benchmark folders (VerilogDB dev set) go in
+        # the private dataset only when the job needs them.
+        if job.get("benchmark") == "VDB_DEV":
+            for name in ("VDB_DEV", "VDB_DEV_WAVE"):
+                if not (REPO / "data" / name).exists():
+                    raise SystemExit(f"data/{name} missing: run scripts/phase3/make_dev_benchmark.py")
+                out.add(REPO / "data" / name, arcname=f"data/{name}")
         prior = RESULTS / args.run_id / f"c{args.chunk}" / "out" / "result"
         if prior.exists():
             out.add(prior, arcname="resume_results")

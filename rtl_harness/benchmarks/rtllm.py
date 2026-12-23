@@ -40,3 +40,13 @@ class RTLLM2Loader(RTLLMLoader):
     def __init__(self, root: Path = Path("data") / "RTLLM_V2_WAVE"):
         super().__init__(root=root)
 
+
+
+class VDBDevLoader(RTLLMLoader):
+    """Phase 3 dev set built from VerilogDB (scripts/phase3/make_dev_benchmark.py).
+    Same layout as RTLLM v2; the folder is generated locally and not in git."""
+
+    benchmark = "VDB_DEV"
+
+    def __init__(self, root: Path = Path("data") / "VDB_DEV"):
+        super().__init__(root=root)

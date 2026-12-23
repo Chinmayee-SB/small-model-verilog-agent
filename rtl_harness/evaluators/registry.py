@@ -21,6 +21,8 @@ class EvaluatorRegistry:
                 "RTLLM",
                 Path("data") / "RTLLM_V2_WAVE",
             )
+        if benchmark == "VDB_DEV":
+            return IverilogVvpEvaluator("RTLLM", Path("data") / "VDB_DEV_WAVE")
         if benchmark == "verilogEval":
             return IverilogVvpEvaluator("verilogEval")
         if benchmark == "realbench_module":
@@ -43,6 +45,8 @@ class EvaluatorRegistry:
                 Path("data") / "RTLLM_v2",
                 include_reference=False,
             )
+        if benchmark == "VDB_DEV":
+            return IverilogVvpEvaluator("RTLLM", Path("data") / "VDB_DEV", include_reference=False)
         return self.debug_evaluator(benchmark)
 
     def evaluator(self, benchmark: str) -> Evaluator:
