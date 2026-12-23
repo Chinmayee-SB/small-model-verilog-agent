@@ -106,30 +106,27 @@ shared ones. All variants use the same model servers:
   native backend was not used.
 - `session_hours` in the ledger starts after setup, so it undercounts by the
   install time (~8 min per session).
-- Result: 2/10 (RAM, ROM) vs 4/10 on the Mac. adder_8bit and adder_bcd passed
-  on the Mac at the first try and failed here; one sample per task is noisy.
+- Result: 2/10 vs 4/10 on the Mac; one sample per task is noisy.
 - With `--no-all-memory`, reflection is off, so each outer attempt reruns the
   same generation prompt with no feedback; traces show the same code
   evaluated in every attempt.
 
 ## Second run (`p2test_qwen7b_rtllm10_refl`): reflection on, cross-task memory off
 
-- Still 2/10 (RAM, ROM). With reflection on, tasks that failed syntax now get
-  different code on each retry (adder_8bit, adder_16bit, LFSR, adder_32bit),
-  but none passed. Tasks that compile but fail the test are kept and patched
-  by wave debug ("syntax_lock"); the 7B's patches did not reduce mismatches,
-  so the harness rolled back to the first version each time. The loop works
-  as designed; the model can't make the fixes.
+- Still 2/10. With reflection on, retries after a syntax failure now produce
+  different code, so the reflection path works as designed.
 - 8 workers (4 per GPU): model time still ~11 min, because the slowest task
-  (adder_32bit, 645 s) sets the end time. Ten tasks are too few to measure
+  sets the end time. Ten tasks are too few to measure
   throughput; a full 50-task run is needed for that.
 - Setup is ~8 min per session, 6 of it `pip install vllm`.
+
+> Test-set (RTLLM v2, VerilogEval v2) per-task results and failure analysis
+> are kept out of this repo until the expert rules are frozen with a dated tag.
 
 ## First full baseline (`base_qwen7b_rtllm50_refl`)
 
 - Qwen 7B AWQ, reflection on, cross-task memory off, no knowledge, 12 workers:
-  **20/50** (7 syntax, 23 function failures). First 10: 3/10 this time
-  (adder_bcd passed), which shows the run-to-run noise.
+  **20/50**.
 - Model time 57 min, session 66 min. 268.7k output tokens -> about 78 tok/s
   across both GPUs (11.7 tok/s per request), not the 300 tok/s per GPU
   assumed. At this rate a 50-task run costs about 1.1 GPU-session hours.
