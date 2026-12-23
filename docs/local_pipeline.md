@@ -94,3 +94,11 @@ checks that `--resume` makes no new LLM calls.
 2. Refine switched on knowledge retrieval after any syntax error even when
    knowledge was disabled; without Pinecone keys this crashed refine and
    skipped the syntax-repair loop.
+
+## Formal tools (Mac)
+
+eqy and SymbiYosys come from the OSS CAD Suite, unpacked at
+`~/tools/oss-cad-suite`. It is deliberately not on `PATH`, because it ships its
+own yosys and iverilog that would shadow the Homebrew ones used for scoring.
+Call the tools by full path, for example `~/tools/oss-cad-suite/bin/eqy` and
+`~/tools/oss-cad-suite/bin/sby` (solvers: yices, z3, boolector, bitwuzla).
