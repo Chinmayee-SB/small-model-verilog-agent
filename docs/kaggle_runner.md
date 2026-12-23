@@ -102,3 +102,18 @@ python scripts/kaggle_jobs.py quota
   (adder_32bit, 645 s) sets the end time. Ten tasks are too few to measure
   throughput; a full 50-task run is needed for that.
 - Setup is ~8 min per session, 6 of it `pip install vllm`.
+
+## First full baseline (`base_qwen7b_rtllm50_refl`)
+
+- Qwen 7B AWQ, reflection on, cross-task memory off, no knowledge, 12 workers:
+  **20/50** (7 syntax, 23 function failures). First 10: 3/10 this time
+  (adder_bcd passed), which shows the run-to-run noise.
+- Model time 57 min, session 66 min. 268.7k output tokens -> about 78 tok/s
+  across both GPUs (11.7 tok/s per request), not the 300 tok/s per GPU
+  assumed. At this rate a 50-task run costs about 1.1 GPU-session hours.
+- Why it may be slow: vLLM 0.35 used its generic Transformers backend for
+  Qwen2 and Triton attention (no FlashAttention on T4). To try: `--model-impl
+  vllm`, or an older vLLM.
+- Sampling parity: vLLM applied the model's generation_config.json defaults
+  (repetition_penalty 1.1, top_k 20) on top of our temperature/top_p. Add
+  `--generation-config vllm` so only configs/models.toml settings apply.
