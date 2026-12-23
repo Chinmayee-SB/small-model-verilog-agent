@@ -117,3 +117,23 @@ python scripts/kaggle_jobs.py quota
 - Sampling parity: vLLM applied the model's generation_config.json defaults
   (repetition_penalty 1.1, top_k 20) on top of our temperature/top_p. Add
   `--generation-config vllm` so only configs/models.toml settings apply.
+
+## Speed test (`kaggle/speedtest`, 2026-12-23)
+
+Same 32 real generation prompts, 512 output tokens each, one T4 per config:
+
+| requests at once | 1 | 4 | 12 | 32 |
+|---|---|---|---|---|
+| A: as in baseline runs (tok/s per GPU) | 38 | 137 | 250 | 436 |
+| B: `--model-impl vllm --generation-config vllm` | 34 | 115 | 236 | 421 |
+
+- `--model-impl vllm` is accepted but vLLM 0.35 still uses the Transformers
+  backend for Qwen2, so it changes nothing. `--generation-config vllm` works
+  (no more repetition_penalty 1.1 / top_k 20 from the model's defaults) and is
+  now in the example spec; use it in every run from here on.
+- The speed lever is concurrency: one T4 gives ~11x more tokens/s at 32
+  requests than at 1. The baseline ran 6 workers per GPU, and workers also
+  wait on Icarus, so the GPUs were mostly idle (~40 tok/s each).
+- A single run's end time is set by its slowest task (about 30 min for 7B on
+  RTLLM), so pack several runs (seeds, configs) into one session to keep
+  ~32 requests per GPU busy.
