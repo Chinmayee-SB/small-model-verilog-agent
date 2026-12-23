@@ -205,13 +205,13 @@ def leak_check(r: dict, bench: dict, code_sim: float, spec_sim: float) -> list[d
             hits.append({"why": "spec_sim", "match": bestp[1], "score": round(bestp[0], 3)})
         # VerilogDB descriptions are one sentence and benchmark prompts are long,
         # so Jaccard stays low even for the same task. Containment (share of the
-        # description's words found in one prompt) catches "compares two 4-bit
-        # inputs ..." against comparator_4bit.
+        # description's words found in one prompt) catches a one-line summary
+        # of a benchmark task.
         if len(wd) >= 6:
             bestc = max(((len(wd & s) / len(wd), n) for n, s in bench["prompt_words"]), default=(0.0, ""))
             if bestc[0] >= SPEC_CONTAIN:
                 hits.append({"why": "spec_contain", "match": bestc[1], "score": round(bestc[0], 3)})
-    # near-miss names: comparitor_4bit vs comparator_4bit
+    # near-miss names, such as a misspelling of a benchmark task name
     if len(r["group"]) >= 6:
         for t in bench["tasks"]:
             if len(t) >= 6 and t != r["group"] and SequenceMatcher(None, r["group"], t).ratio() >= NAME_FUZZ:
@@ -393,8 +393,11 @@ def main() -> None:
         "dev": {"tasks": len(dev), "sequential": n_seq, "combinational": len(dev) - n_seq},
         "leak": {k: v for k, v in leak.items() if k != "groups"},
     }
-    for p in (args.out, args.ids_out):
-        (p / "leak_report.json").write_text(json.dumps(leak, indent=1, default=list) + "\n")
+    # Full report (which benchmark item each dropped group matched) stays
+    # outside git; the repo copy keeps only the counts, so it names no test task.
+    (args.out / "leak_report.json").write_text(json.dumps(leak, indent=1, default=list) + "\n")
+    summary = {k: v for k, v in leak.items() if k != "groups"}
+    (args.ids_out / "leak_report.json").write_text(json.dumps(summary, indent=1, default=list) + "\n")
         (p / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n")
     print(json.dumps(manifest, indent=1))
 

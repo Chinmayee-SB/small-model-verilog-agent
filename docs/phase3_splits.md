@@ -16,8 +16,10 @@ Outputs:
 
 - `~/data/verilogdb/splits/v1/{build,dev}.jsonl`: the records themselves (not in git)
 - `splits/verilogdb_v1/`: `build_ids.txt`, `build_testable_ids.txt`, `dev_ids.txt`,
-  `manifest.json` (counts, thresholds, seed), `leak_report.json` (every dropped
-  group and why) and `mutation_check.json`
+  `manifest.json` (counts, thresholds, seed), `leak_report.json` (leak counts by
+  reason only) and `mutation_check.json`. The full leak report, which names the
+  benchmark item each dropped group matched, is in
+  `~/data/verilogdb/splits/v1/leak_report.json` and stays out of git
 - `data/VDB_DEV*`: the dev benchmark in the RTLLM v2 layout (git-ignored)
 
 The seed is fixed (20261223), so a rebuild from the same input gives the same
