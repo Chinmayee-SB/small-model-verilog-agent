@@ -1,0 +1,44 @@
+{
+  "run_id": "devspeed_v085_qwen7b_vdb80",
+  "profile": "qwen7b-vllm",
+  "benchmark": "VDB_DEV",
+  "tasks": null,
+  "harness_args": [
+    "--no-all-knowledge",
+    "--memory-mode",
+    "off",
+    "--max-tokens",
+    "4096"
+  ],
+  "gpus": 2,
+  "workers_per_gpu": 16,
+  "est_seconds_per_task": 600,
+  "budget_hours": 2.5,
+  "setup_hours": 0.5,
+  "accelerator": "NvidiaTeslaT4",
+  "vllm_pip": "vllm==0.8.5.post1 transformers==4.51.3",
+  "vllm_args": [
+    "--dtype",
+    "half",
+    "--max-model-len",
+    "16384",
+    "--gpu-memory-utilization",
+    "0.90",
+    "--seed",
+    "1",
+    "--generation-config",
+    "vllm",
+    "--enable-prefix-caching"
+  ],
+  "preflight": false,
+  "variants": [
+    {
+      "name": "seed1",
+      "harness_args": [
+        "--sampling-seed",
+        "1"
+      ]
+    }
+  ],
+  "vllm_venv_python": "3.12"
+}

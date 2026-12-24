@@ -192,7 +192,14 @@ def main() -> None:
     if not args.local:
         sh("apt-get -qq update && apt-get -qq install -y iverilog > /dev/null")
         sh(f"{sys.executable} -m pip install -q -r requirements.txt fastembed")
-        if args.server == "vllm":
+        if args.server == "vllm" and job.get("vllm_venv_python"):
+            # vLLM in its own venv (outside /kaggle/working, so it is not
+            # saved as output). vLLM >= 0.9 has no fast attention on T4;
+            # 0.8.5 uses the V0 engine with xformers: ~2.5x faster prefill.
+            sh(f"{sys.executable} -m pip install -q uv")
+            sh(f"uv venv -q --python {job['vllm_venv_python']} /tmp/vllmenv")
+            sh(f"uv pip install -q --python /tmp/vllmenv/bin/python {job.get('vllm_pip', 'vllm')}")
+        elif args.server == "vllm":
             sh(f"{sys.executable} -m pip install -q {job.get('vllm_pip', 'vllm')}")
     iverilog_version = subprocess.run(["iverilog", "-V"], capture_output=True, text=True).stdout.splitlines()[:1]
 
@@ -224,7 +231,8 @@ def main() -> None:
         for gpu in range(job.get("gpus", 1)):
             port = 8000 + gpu
             env = {**os.environ, "CUDA_VISIBLE_DEVICES": str(gpu)}
-            cmd = [sys.executable, "-m", "vllm.entrypoints.openai.api_server",
+            vpy = "/tmp/vllmenv/bin/python" if job.get("vllm_venv_python") else sys.executable
+            cmd = [vpy, "-m", "vllm.entrypoints.openai.api_server",
                    "--model", profile.model_id, "--port", str(port), *job.get("vllm_args", [])]
             log("starting vLLM: " + " ".join(cmd))
             servers.append(subprocess.Popen(cmd, env=env, stdout=open(out / f"vllm_gpu{gpu}.log", "w"), stderr=subprocess.STDOUT))
