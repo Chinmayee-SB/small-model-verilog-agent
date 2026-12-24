@@ -105,6 +105,27 @@ def _client_for_model(model):
     return _openrouter_client(), True
 
 
+_CTX_RE = re.compile(r"maximum context length is (\d+) tokens.*?\((\d+) in the messages", re.S)
+
+
+def _create_completion(client, request_kwargs):
+    """chat.completions.create, retrying once with a smaller max_tokens when a
+    local vLLM server refuses prompt + max_tokens > context. vLLM 0.8.5 refuses
+    such requests; newer vLLM shortened max_tokens itself, so this keeps both
+    engines behaving the same."""
+    try:
+        return client.chat.completions.create(**request_kwargs)
+    except Exception as exc:  # openai.BadRequestError
+        m = _CTX_RE.search(str(exc))
+        if not m:
+            raise
+        room = int(m.group(1)) - int(m.group(2)) - 8
+        if room < 64:
+            raise
+        print(f"[LLM context] prompt {m.group(2)} tokens; max_tokens lowered to {room}")
+        return client.chat.completions.create(**{**request_kwargs, "max_tokens": room})
+
+
 def askLLM(prompt, mymodel):
     client, is_openrouter = _client_for_model(mymodel)
     current_prompt = prompt
@@ -127,7 +148,7 @@ def askLLM(prompt, mymodel):
                 }
             }
         started = time.monotonic()
-        response = client.chat.completions.create(**request_kwargs)
+        response = _create_completion(client, request_kwargs)
         log_token_usage(
             model=mymodel,
             usage=getattr(response, "usage", None),
@@ -159,7 +180,7 @@ def askLLM_with_history(prompt, history, mymodel):
                 }
             }
         started = time.monotonic()
-        response = client.chat.completions.create(**request_kwargs)
+        response = _create_completion(client, request_kwargs)
         log_token_usage(
             model=mymodel,
             usage=getattr(response, "usage", None),
