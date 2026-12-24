@@ -186,3 +186,11 @@ packed RTLLM baseline, so about 1.5x. Differences to note:
   client timeout and has no result.
 - Sampling differs between engines, so results are comparable only within
   one engine version.
+- Both are fixed: `utils._create_completion` retries once with a smaller
+  `max_tokens`, and the vLLM model profiles use `request_timeout_s = 1800`.
+
+RTLLM baseline rerun on 0.8.5 (`base3v085_qwen7b_rtllm50`, seeds 2-4, packed):
+1.43 session hours vs 2.75 on 0.35, about 483 prompt tok/s per GPU, all
+150 task runs finished, 30 over-long requests recovered by the retry, no
+timeouts. The pass count changed by +1 in total over the 3 seeds, within
+seed noise. The 0.35 results are kept for reference; new runs use 0.8.5.
