@@ -156,3 +156,33 @@ Same 32 real generation prompts, 512 output tokens each, one T4 per config:
 - A single run's end time is set by its slowest task (about 30 min for 7B on
   RTLLM), so pack several runs (seeds, configs) into one session to keep
   ~32 requests per GPU busy.
+
+## Prefill speed (2026-12-23/24)
+
+The packed baseline was limited by prompt processing: prompts are ~5x the
+completions, wave-debug prompts are 70-80% of all prompt tokens, and vLLM 0.35
+processed only ~250 prompt tok/s per T4. Tests (`kaggle/prefill_test_template.py`,
+prompts built from VerilogDB build records, 16 requests at once):
+
+| setup | prompt tok/s per T4 (~7k-token prompts) |
+|---|---|
+| vLLM 0.35, AWQ (as in the baseline) | 272 |
+| + `--max-num-batched-tokens 8192`, or `--quantization awq` | 271-278 |
+| vLLM 0.35, GPTQ-Int4 | 270 |
+| vLLM 0.35, fp16 split over 2 GPUs | 251 per GPU |
+| **vLLM 0.8.5 (V0 engine, xformers), AWQ** | **686** |
+
+On ~3k-token prompts: 414 (0.35) vs 571 (0.8.5). vLLM >= 0.9 has no fast
+attention path for compute capability 7.5; 0.8.5 falls back to the V0 engine
+with xformers. Use it with `"vllm_venv_python": "3.12"` and
+`"vllm_pip": "vllm==0.8.5.post1 transformers==4.51.3"` (see
+`configs/kaggle_devspeed_v085.json`).
+
+Harness check on the 80 dev tasks (`devspeed_v085_qwen7b_vdb80`, 32 workers,
+one seed): 1.24 session hours, 433 processed tok/s per GPU vs 294 in the
+packed RTLLM baseline, so about 1.5x. Differences to note:
+- vLLM 0.8.5 rejects a request when prompt + max_tokens exceeds 16,384
+  (3 requests in this run) where 0.35 accepted it; and one task hit the
+  client timeout and has no result.
+- Sampling differs between engines, so results are comparable only within
+  one engine version.
