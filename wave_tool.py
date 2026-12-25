@@ -51,7 +51,7 @@ class SimpleDiGraph:
 
 # Benchmarks whose testbenches follow the RTLLM_V2_WAVE layout
 # (<design>_tb, dut / ref_model instances, <port>_ref / <port>_dut).
-RTLLM2_STYLE = {"RTLLM2", "VDB_DEV"}
+RTLLM2_STYLE = {"RTLLM2", "VDB_DEV", "VDB_BUILD"}
 
 def _toplogic_tree_traverse(
     self,

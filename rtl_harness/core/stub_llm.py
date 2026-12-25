@@ -19,8 +19,8 @@ def _reference(task: str, benchmark: str) -> str:
         path = REPO_ROOT / "data" / "RTLLM_v2" / task / f"verified_{task}.v"
         code = path.read_text(encoding="utf-8")
         return re.sub(rf"\bmodule\s+verified_{re.escape(task)}\b", f"module {task}", code)
-    if benchmark == "VDB_DEV":
-        path = REPO_ROOT / "data" / "VDB_DEV_WAVE" / task / f"verified_{task}.v"
+    if benchmark in ("VDB_DEV", "VDB_BUILD"):
+        path = REPO_ROOT / "data" / f"{benchmark}_WAVE" / task / f"verified_{task}.v"
         return re.sub(r"\bmodule\s+verified_", "module ", path.read_text(encoding="utf-8"), count=1)
     if benchmark == "verilogEval":
         ref = REPO_ROOT / "data" / "verilog_Eval_v2" / "dataset_dumpall" / f"{task}_ref.sv"

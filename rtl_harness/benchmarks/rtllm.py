@@ -50,3 +50,13 @@ class VDBDevLoader(RTLLMLoader):
 
     def __init__(self, root: Path = Path("data") / "VDB_DEV"):
         super().__init__(root=root)
+
+
+class VDBBuildLoader(RTLLMLoader):
+    """A sample of the Phase 3 build split, same layout as VDB_DEV
+    (make_dev_benchmark.py --name VDB_BUILD). Used only to build memory banks."""
+
+    benchmark = "VDB_BUILD"
+
+    def __init__(self, root: Path = Path("data") / "VDB_BUILD"):
+        super().__init__(root=root)

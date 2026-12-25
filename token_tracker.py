@@ -26,6 +26,9 @@ _FIELDNAMES = [
     "total_tokens",
     "llm_seconds",
     "finish_reason",
+    "prompt_cache_hit_tokens",
+    "prompt_cache_miss_tokens",
+    "reasoning_tokens",
 ]
 
 _state = threading.local()
@@ -113,6 +116,15 @@ def log_token_usage(
         "total_tokens": _usage_value(usage, "total_tokens"),
         "llm_seconds": "" if seconds is None else round(seconds, 2),
         "finish_reason": finish_reason or "",
+        # DeepSeek's API reports cache hits/misses (billed differently) and
+        # thinking tokens; other backends leave these at 0.
+        "prompt_cache_hit_tokens": _usage_value(usage, "prompt_cache_hit_tokens"),
+        "prompt_cache_miss_tokens": _usage_value(usage, "prompt_cache_miss_tokens"),
+        "reasoning_tokens": _usage_value(
+            getattr(usage, "completion_tokens_details", None)
+            if not isinstance(usage, dict) else usage.get("completion_tokens_details"),
+            "reasoning_tokens",
+        ),
     }
     totals = _task_totals.setdefault(
         str(row["task"]),

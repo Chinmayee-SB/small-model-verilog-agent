@@ -5,7 +5,7 @@ from typing import Optional
 
 from rtl_harness.benchmarks.base import BenchmarkLoader
 from rtl_harness.benchmarks.realbench import RealBenchLoader
-from rtl_harness.benchmarks.rtllm import RTLLM2Loader, RTLLMLoader, VDBDevLoader
+from rtl_harness.benchmarks.rtllm import RTLLM2Loader, RTLLMLoader, VDBBuildLoader, VDBDevLoader
 from rtl_harness.benchmarks.verilog_eval import VerilogEvalLoader
 
 
@@ -30,6 +30,8 @@ class BenchmarkRegistry:
             return RTLLM2Loader()
         if benchmark == "VDB_DEV":
             return VDBDevLoader()
+        if benchmark == "VDB_BUILD":
+            return VDBBuildLoader()
         if benchmark == "verilogEval":
             return VerilogEvalLoader(self.verilog_eval_dir)
         if benchmark == "realbench_module":

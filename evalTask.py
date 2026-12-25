@@ -66,14 +66,14 @@ def evalTaskRtllm2(design, result_code_path, code):
     return evalTaskRtllm2Wave(design, result_code_path, code)
 
 
-def evalTaskVdbDevWave(design, result_code_path, code):
-    """Phase 3 VerilogDB dev set: differential testbench with the reference."""
+def evalTaskVdbDevWave(design, result_code_path, code, benchmark='VDB_DEV'):
+    """Phase 3 VerilogDB dev/build sets: differential testbench with the reference."""
     res = run_one_by_task_id(
         'RTLLM',
         design,
         result_code_path,
         code,
-        benchmark_dir=Path('data') / 'VDB_DEV_WAVE',
+        benchmark_dir=Path('data') / f'{benchmark}_WAVE',
         skip_interface_check=True,
         include_reference=True,
     )

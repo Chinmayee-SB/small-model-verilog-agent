@@ -60,18 +60,27 @@ def main() -> None:
     ap.add_argument("--dev", type=Path, default=Path.home() / "data/verilogdb/splits/v1/dev.jsonl")
     ap.add_argument("--root", type=Path, default=ROOT / "data")
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--name", default="VDB_DEV", help="VDB_DEV, or VDB_BUILD for a build-split sample")
+    ap.add_argument("--sample", type=int, default=None, help="use this many random records (seeded)")
+    ap.add_argument("--sample-seed", type=int, default=7)
     a = ap.parse_args()
-    wave_root, final_root = a.root / "VDB_DEV_WAVE", a.root / "VDB_DEV"
+    wave_root, final_root = a.root / f"{a.name}_WAVE", a.root / a.name
     for d in (wave_root, final_root):
         if d.exists():
             shutil.rmtree(d)
         d.mkdir(parents=True)
     n = 0
     mapping: dict[str, str] = {}
-    for line in a.dev.read_text().splitlines():
-        if not line.strip():
-            continue
+    lines = [ln for ln in a.dev.read_text().splitlines() if ln.strip()]
+    if a.sample is not None:
+        import random
+        random.Random(a.sample_seed).shuffle(lines)
+    for line in lines:
+        if a.sample is not None and n >= a.sample:
+            break
         r = json.loads(line)
+        if not (r.get("description") or "").strip():
+            continue  # some build records have no description
         code = r["verilog_code"]
         info = difftb.ports_of(code, r.get("_top"))
         if info is None:
@@ -84,8 +93,8 @@ def main() -> None:
         # task id = module name, as in RTLLM: the harness checks the candidate's
         # module name against the task id and names the testbench <task>_tb
         tid = top
-        if tid in mapping:
-            print("skip (duplicate module name)", r["id"], "vs", mapping[tid])
+        if tid.lower() in {k.lower() for k in mapping}:  # macOS folders ignore case
+            print("skip (duplicate module name)", r["id"], tid)
             continue
         mapping[tid] = r["id"]
         spec = spec_text(r, top, ports)
@@ -104,7 +113,7 @@ def main() -> None:
         # concatenate it; the copy inside testbench.v is the one compiled
         (f / f"verified_{tid}.v").write_text(ref)
         n += 1
-    (a.root / "VDB_DEV" / "tasks.json").write_text(json.dumps(mapping, indent=1, sort_keys=True) + "\n")
+    (final_root / "tasks.json").write_text(json.dumps(mapping, indent=1, sort_keys=True) + "\n")
     print(f"wrote {n} tasks to {wave_root} and {final_root}")
 
 

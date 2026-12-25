@@ -111,8 +111,8 @@ def _eval_syntax(query_id, result_code_path, code, benchmark):
         syntax_success, _, syn_log, _ = evalTask.evalTaskVerilogeval(query_id, result_code_path, code)
     elif benchmark == "RTLLM2":
         syntax_success, _, syn_log, _ = evalTask.evalTaskRtllm2(query_id, result_code_path, code)
-    elif benchmark == "VDB_DEV":
-        syntax_success, _, syn_log, _ = evalTask.evalTaskVdbDevWave(query_id, result_code_path, code)
+    elif benchmark in ("VDB_DEV", "VDB_BUILD"):
+        syntax_success, _, syn_log, _ = evalTask.evalTaskVdbDevWave(query_id, result_code_path, code, benchmark)
     elif benchmark == "realbench_module":
         syntax_success, _, syn_log, _ = evalTask.evalTaskRealbenchModule(query_id, result_code_path, code)
     elif benchmark == "realbench_system":

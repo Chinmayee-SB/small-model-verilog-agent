@@ -1129,8 +1129,8 @@ def _eval_candidate(
         return evalTask.evalTaskVerilogeval(design, result_code_path, code)
     if benchmark == "RTLLM2":
         return evalTask.evalTaskRtllm2Wave(design, result_code_path, code)
-    if benchmark == "VDB_DEV":
-        return evalTask.evalTaskVdbDevWave(design, result_code_path, code)
+    if benchmark in ("VDB_DEV", "VDB_BUILD"):
+        return evalTask.evalTaskVdbDevWave(design, result_code_path, code, benchmark)
     if benchmark == "RTLLM":
         return evalTask.evalTaskRtllm(design, result_code_path, code)
     if benchmark == "realbench_module":
