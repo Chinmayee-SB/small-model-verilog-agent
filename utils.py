@@ -126,7 +126,24 @@ def _create_completion(client, request_kwargs):
         return client.chat.completions.create(**{**request_kwargs, "max_tokens": room})
 
 
+def _over_task_cost_cap():
+    """TASK_COST_CAP_USD (env) stops paid calls for the current task once its
+    spend passes the cap; the task then fails. Used for memory-bank building."""
+    cap = os.environ.get("TASK_COST_CAP_USD")
+    if not cap:
+        return False
+    from token_tracker import current_task_usd
+
+    spent = current_task_usd()
+    if spent >= float(cap):
+        print(f"[cost cap] task spend ${spent:.3f} >= ${float(cap):.3f}; skipping LLM call")
+        return True
+    return False
+
+
 def askLLM(prompt, mymodel):
+    if _over_task_cost_cap():
+        return ""
     client, is_openrouter = _client_for_model(mymodel)
     current_prompt = prompt
     for attempt in range(EMPTY_RESPONSE_RETRIES + 1):
@@ -164,6 +181,8 @@ def askLLM(prompt, mymodel):
 
 
 def askLLM_with_history(prompt, history, mymodel):
+    if _over_task_cost_cap():
+        return ""
     client, is_openrouter = _client_for_model(mymodel)
     current_prompt = prompt
     for attempt in range(EMPTY_RESPONSE_RETRIES + 1):

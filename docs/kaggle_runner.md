@@ -194,3 +194,15 @@ RTLLM baseline rerun on 0.8.5 (`base3v085_qwen7b_rtllm50`, seeds 2-4, packed):
 150 task runs finished, 30 over-long requests recovered by the retry, no
 timeouts. The pass count changed by +1 in total over the 3 seeds, within
 seed noise. The 0.35 results are kept for reference; new runs use 0.8.5.
+
+## DeepSeek runs (local, paid)
+
+Run on the Mac with `.env` loaded (`set -a; source .env; set +a`), off-peak
+only (DeepSeek peak: Mon-Fri 01:00-04:00 and 06:00-10:00 UTC).
+- E1 seed 1 (RTLLM, online memory, full VeriMA): 45/50 passed, $1.26, 2.7 h.
+- M2 build run (`--benchmark VDB_BUILD`, 300-problem seeded sample from
+  `make_dev_benchmark.py --name VDB_BUILD --sample 300`): stopped by the
+  balance guard after 41 problems, 31 lessons, $3.32. Most of the cost was a
+  few problems whose thinking hit the 32k output cap in wave debug.
+  `TASK_COST_CAP_USD=0.05` now stops paid calls for a problem past 5 cents
+  (on that run: about $0.02 per problem, 3 of 31 lessons lost).

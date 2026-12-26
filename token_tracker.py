@@ -41,6 +41,16 @@ def task_totals(task: str) -> Dict[str, float]:
     return dict(_task_totals.get(task, {"llm_calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "llm_seconds": 0.0, "calls_at_cap": 0}))
 
 
+# DeepSeek Flash off-peak prices, USD per token (api-docs.deepseek.com, Dec 2026).
+_DEEPSEEK_USD = {"hit": 0.003e-6, "miss": 0.15e-6, "out": 0.6e-6}
+
+
+def current_task_usd() -> float:
+    """Approximate paid-API spend of the task now running (0 for local models)."""
+    task = str(getattr(_state, "context", {}).get("task", ""))
+    return float(_task_totals.get(task, {}).get("usd", 0.0))
+
+
 def configure_token_tracker(path: str | Path, **context: Any) -> None:
     """Set output CSV path and optional default context for subsequent LLM calls."""
 
@@ -135,6 +145,12 @@ def log_token_usage(
     totals["completion_tokens"] += row["completion_tokens"]
     totals["llm_seconds"] += seconds or 0.0
     totals["calls_at_cap"] += int(finish_reason == "length")
+    if str(model).startswith("deepseek"):
+        totals["usd"] = totals.get("usd", 0.0) + (
+            row["prompt_cache_hit_tokens"] * _DEEPSEEK_USD["hit"]
+            + row["prompt_cache_miss_tokens"] * _DEEPSEEK_USD["miss"]
+            + row["completion_tokens"] * _DEEPSEEK_USD["out"]
+        )
 
     path.parent.mkdir(parents=True, exist_ok=True)
     write_header = not path.exists()
