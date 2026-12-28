@@ -132,8 +132,11 @@ def _over_task_cost_cap():
     cap = os.environ.get("TASK_COST_CAP_USD")
     if not cap:
         return False
-    from token_tracker import current_task_usd
+    from token_tracker import current_task_usd, _state
 
+    # the lesson-writing call after a pass is cheap and is the point of the run
+    if getattr(_state, "context", {}).get("phase") == "insight":
+        return False
     spent = current_task_usd()
     if spent >= float(cap):
         print(f"[cost cap] task spend ${spent:.3f} >= ${float(cap):.3f}; skipping LLM call")
