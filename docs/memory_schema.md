@@ -19,7 +19,8 @@ Built from general Verilog practice only; no benchmark problems were used.
 
 - **M4** `memory_banks/m4_expert_rules.jsonl`: the 30 rules, built with
   `scripts/phase4/build_m4_rules.py` from `pdftotext -layout` output.
-- **M3**: the M2 lessons (DeepSeek, build split) rewritten into the fields above.
+- **M3**: the M2 lessons (DeepSeek, build split) rewritten into the fields above
+  with `scripts/phase5/build_m3_bank.py` (output in `result/m3build/`, not in git).
 - **M5**: M3 + M4.
 
 Rules must be frozen with a dated git tag before any test-set run.
