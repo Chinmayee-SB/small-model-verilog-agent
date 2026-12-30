@@ -1,0 +1,253 @@
+{
+  "run_id": "gate2a_qwen7b_vdb80_c1",
+  "profile": "qwen7b-vllm",
+  "benchmark": "VDB_DEV",
+  "harness_args": [
+    "--no-all-knowledge",
+    "--max-tokens",
+    "4096"
+  ],
+  "gpus": 2,
+  "workers_per_gpu": 16,
+  "est_seconds_per_task": 1800,
+  "budget_hours": 6.3,
+  "setup_hours": 0.5,
+  "accelerator": "NvidiaTeslaT4",
+  "vllm_pip": "vllm==0.8.5.post1 transformers==4.51.3",
+  "vllm_args": [
+    "--dtype",
+    "half",
+    "--max-model-len",
+    "16384",
+    "--gpu-memory-utilization",
+    "0.90",
+    "--seed",
+    "1",
+    "--generation-config",
+    "vllm",
+    "--enable-prefix-caching"
+  ],
+  "preflight": false,
+  "variants": [
+    {
+      "name": "m0-seed1",
+      "harness_args": [
+        "--memory-mode",
+        "off",
+        "--sampling-seed",
+        "1"
+      ]
+    },
+    {
+      "name": "m0-seed2",
+      "harness_args": [
+        "--memory-mode",
+        "off",
+        "--sampling-seed",
+        "2"
+      ]
+    },
+    {
+      "name": "m0-seed3",
+      "harness_args": [
+        "--memory-mode",
+        "off",
+        "--sampling-seed",
+        "3"
+      ]
+    },
+    {
+      "name": "m3-seed1",
+      "harness_args": [
+        "--memory-mode",
+        "frozen",
+        "--memory-bank",
+        "data/banks/m3.jsonl",
+        "--sampling-seed",
+        "1"
+      ]
+    },
+    {
+      "name": "m3-seed2",
+      "harness_args": [
+        "--memory-mode",
+        "frozen",
+        "--memory-bank",
+        "data/banks/m3.jsonl",
+        "--sampling-seed",
+        "2"
+      ]
+    },
+    {
+      "name": "m3-seed3",
+      "harness_args": [
+        "--memory-mode",
+        "frozen",
+        "--memory-bank",
+        "data/banks/m3.jsonl",
+        "--sampling-seed",
+        "3"
+      ]
+    },
+    {
+      "name": "m5-seed1",
+      "harness_args": [
+        "--memory-mode",
+        "frozen",
+        "--memory-bank",
+        "data/banks/m5.jsonl",
+        "--sampling-seed",
+        "1"
+      ]
+    },
+    {
+      "name": "m5-seed2",
+      "harness_args": [
+        "--memory-mode",
+        "frozen",
+        "--memory-bank",
+        "data/banks/m5.jsonl",
+        "--sampling-seed",
+        "2"
+      ]
+    },
+    {
+      "name": "m5-seed3",
+      "harness_args": [
+        "--memory-mode",
+        "frozen",
+        "--memory-bank",
+        "data/banks/m5.jsonl",
+        "--sampling-seed",
+        "3"
+      ]
+    }
+  ],
+  "vllm_venv_python": "3.12",
+  "cost_from": "devspeed_v085_qwen7b_vdb80",
+  "task_cost": {
+    "ArbBalanceRR": 553.3,
+    "BMU": 1424.9,
+    "DecodeChan": 1429.7,
+    "Equality": 53.6,
+    "FP32_ADD_mgc_shift_bl_v4": 1542.7,
+    "FSM_RX": 2562.7,
+    "Hazard_Unit": 1721.9,
+    "LogicalRShifter": 1593.4,
+    "MULTCU": 2068.5,
+    "Mooreno_1011": 1600.6,
+    "NV_NVDLA_HLS_saturate": 1217.1,
+    "NV_NVDLA_SDP_HLS_prelu": 1211.6,
+    "CCMControl": 1374.0,
+    "PE_DectoBCD": 946.9,
+    "Processing_unit": 1644.2,
+    "SDP_C_leading_sign_17_0": 1550.8,
+    "SDP_Y_INP_leading_sign_23_0": 1520.8,
+    "SMM": 1045.3,
+    "UniversalBinary_counter": 1469.9,
+    "adder_tree_15": 1640.7,
+    "aes_main_mux_42_32_1_1": 1392.1,
+    "b04": 2314.1,
+    "b07": 1610.6,
+    "CONTROL_UNIT": 1846.8,
+    "binarytobcd": 1450.6,
+    "bit_4shift": 1677.7,
+    "branch_logic": 1398.5,
+    "cabac_bina_BSleft": 1125.6,
+    "cabac_ulow_1bin": 1538.7,
+    "cla_16bit": 1828.6,
+    "comp_data": 1267.2,
+    "counter4p": 1418.7,
+    "data_sampling": 1325.5,
+    "Check_Branch": 1150.8,
+    "dvsd_4bit_binary_counter": 56.8,
+    "encryption_module": 53.7,
+    "fpadd_altbarrel_shift_aeb": 1079.5,
+    "fsm_seq_detect_non_overlap": 1193.9,
+    "gray_to_binary": 734.9,
+    "io1bit_unq4": 2375.0,
+    "jboothMultiplier": 1385.2,
+    "mod16_counter": 29.1,
+    "model_buck_boost_l2": 1730.2,
+    "moore_sequence_detector_ol": 943.2,
+    "Comparater_n_bit": 48.5,
+    "msrv32_ALU": 1554.0,
+    "mtx_arbiter": 1067.9,
+    "mult_dec": 1388.8,
+    "multiplier_4bit": 893.7,
+    "newspaper_vm": 1225.7,
+    "orderExecutedParser": 2659.1,
+    "pattern_detector": 1587.1,
+    "pipeline_arithmetic": 1236.4,
+    "random_generator": 968.0,
+    "rcn_fifo": 669.6,
+    "Control_Unit_Top": 2768.2,
+    "re_level1_cal": 2088.5,
+    "reg_enrs": 80.2,
+    "repeat5": 48.8,
+    "request_resolver": 1072.3,
+    "rest_divider": 1330.5,
+    "seq_1010": 1445.8,
+    "seq_1010_overlap": 1589.7,
+    "seq_110": 1193.8,
+    "sequential_ckt": 35.8,
+    "shift_register_pipeline_operations": 850.7,
+    "Control_module": 1488.3,
+    "sp_mux4_8": 1154.9,
+    "store_weight": 236.5,
+    "strawman_rx_fsm": 1012.1,
+    "synchronous_counter": 36.8,
+    "systolic": 1451.9,
+    "tff_fsm": 1134.1,
+    "ux_round2pInf_p1": 1070.0,
+    "validateOutput": 585.1,
+    "write_submodule": 1210.7,
+    "yapay_zeka_yazmac_obegi": 834.2,
+    "D_FF": 94.2,
+    "D_FF_set_reset": 925.8
+  },
+  "parent_run_id": "gate2a_qwen7b_vdb80",
+  "chunk": 1,
+  "tasks": [
+    "encryption_module",
+    "fpadd_altbarrel_shift_aeb",
+    "fsm_seq_detect_non_overlap",
+    "gray_to_binary",
+    "io1bit_unq4",
+    "jboothMultiplier",
+    "mod16_counter",
+    "model_buck_boost_l2",
+    "moore_sequence_detector_ol",
+    "msrv32_ALU",
+    "mtx_arbiter",
+    "mult_dec",
+    "multiplier_4bit",
+    "newspaper_vm",
+    "orderExecutedParser",
+    "pattern_detector",
+    "pipeline_arithmetic",
+    "random_generator",
+    "rcn_fifo",
+    "re_level1_cal",
+    "reg_enrs",
+    "repeat5",
+    "request_resolver",
+    "rest_divider",
+    "seq_1010",
+    "seq_1010_overlap",
+    "seq_110",
+    "sequential_ckt",
+    "shift_register_pipeline_operations",
+    "sp_mux4_8",
+    "store_weight",
+    "strawman_rx_fsm",
+    "synchronous_counter",
+    "systolic",
+    "tff_fsm",
+    "ux_round2pInf_p1",
+    "validateOutput",
+    "write_submodule",
+    "yapay_zeka_yazmac_obegi"
+  ],
+  "stop_after_minutes": 348
+}

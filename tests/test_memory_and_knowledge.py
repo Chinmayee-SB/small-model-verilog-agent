@@ -35,3 +35,17 @@ def test_knowledge_chunking_overlaps():
     assert all(len(c.split()) <= 350 for c in chunks)
     assert chunks[0].split()[-50:] == chunks[1].split()[:50]
     assert chunks[-1].split()[-1] == "w999"
+
+
+def test_random_retrieval_is_seeded_and_capped(tmp_path):
+    import json
+    from rtl_harness.memory.bank import MemoryBank
+
+    bank = tmp_path / "b.jsonl"
+    bank.write_text("".join(json.dumps({"id": f"l{i}", "text": "y" * 400}) + "\n" for i in range(10)))
+    mb = MemoryBank(bank)
+    a = [l.id for l in mb.retrieve("spec A", token_cap=250, mode="random", seed=1)]
+    assert len(a) == 2
+    assert a == [l.id for l in mb.retrieve("spec A", token_cap=250, mode="random", seed=1)]
+    picks = {tuple(l.id for l in mb.retrieve(f"spec {i}", 250, mode="random", seed=1)) for i in range(8)}
+    assert len(picks) > 1

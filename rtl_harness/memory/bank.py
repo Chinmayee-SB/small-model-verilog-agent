@@ -12,7 +12,9 @@ condition gets the same amount of context.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import random
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -51,11 +53,25 @@ class MemoryBank:
             self._store = VectorStore.build(self.entries, text_key="text")
         return self._store
 
-    def retrieve(self, query: str, token_cap: int, top_k: int = 20) -> list[RetrievedLesson]:
+    def retrieve(
+        self, query: str, token_cap: int, top_k: int = 20, mode: str = "similar", seed: int = 1
+    ) -> list[RetrievedLesson]:
+        """mode "similar" ranks by embedding similarity; "random" (M6) takes
+        lessons in an order fixed by the query and seed, ignoring relevance,
+        under the same token cap."""
         if not self.entries or token_cap <= 0:
             return []
+        if mode == "random":
+            h = hashlib.sha256(f"{seed}:{query}".encode()).hexdigest()
+            order = list(self.entries)
+            random.Random(int(h[:16], 16)).shuffle(order)
+            ranked = [(0.0, e) for e in order]
+        elif mode == "similar":
+            ranked = self._index().query(query, top_k=top_k)
+        else:
+            raise ValueError(f"unknown retrieval mode {mode!r}")
         picked, used = [], 0
-        for score, entry in self._index().query(query, top_k=top_k):
+        for score, entry in ranked:
             cost = approx_tokens(entry["text"])
             if used + cost > token_cap:
                 continue

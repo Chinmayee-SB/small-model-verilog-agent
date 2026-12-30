@@ -60,3 +60,6 @@ data/VDB_BUILD/
 data/VDB_BUILD_WAVE/
 kaggle/prefilltest/prefill_test.py
 kaggle/speedtest/speed_test.py
+
+# Frozen memory banks built from VerilogDB build lessons (not republished)
+data/banks/

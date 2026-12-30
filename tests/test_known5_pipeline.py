@@ -105,7 +105,7 @@ def test_frozen_memory_adds_nothing(workdir, monkeypatch):
     )
     monkeypatch.setattr(
         "rtl_harness.memory.bank.MemoryBank.retrieve",
-        lambda self, query, token_cap, top_k=20: [
+        lambda self, query, token_cap, top_k=20, **kw: [
             type("L", (), {"id": e["id"], "text": e["text"], "score": 1.0})()
             for e in self.entries
         ],

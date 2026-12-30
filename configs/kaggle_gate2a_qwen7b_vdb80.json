@@ -1,0 +1,129 @@
+{
+  "run_id": "gate2a_qwen7b_vdb80",
+  "profile": "qwen7b-vllm",
+  "benchmark": "VDB_DEV",
+  "tasks": null,
+  "harness_args": [
+    "--no-all-knowledge",
+    "--max-tokens",
+    "4096"
+  ],
+  "gpus": 2,
+  "workers_per_gpu": 16,
+  "est_seconds_per_task": 1800,
+  "budget_hours": 6.3,
+  "setup_hours": 0.5,
+  "accelerator": "NvidiaTeslaT4",
+  "vllm_pip": "vllm==0.8.5.post1 transformers==4.51.3",
+  "vllm_args": [
+    "--dtype",
+    "half",
+    "--max-model-len",
+    "16384",
+    "--gpu-memory-utilization",
+    "0.90",
+    "--seed",
+    "1",
+    "--generation-config",
+    "vllm",
+    "--enable-prefix-caching"
+  ],
+  "preflight": false,
+  "variants": [
+    {
+      "name": "m0-seed1",
+      "harness_args": [
+        "--memory-mode",
+        "off",
+        "--sampling-seed",
+        "1"
+      ]
+    },
+    {
+      "name": "m0-seed2",
+      "harness_args": [
+        "--memory-mode",
+        "off",
+        "--sampling-seed",
+        "2"
+      ]
+    },
+    {
+      "name": "m0-seed3",
+      "harness_args": [
+        "--memory-mode",
+        "off",
+        "--sampling-seed",
+        "3"
+      ]
+    },
+    {
+      "name": "m3-seed1",
+      "harness_args": [
+        "--memory-mode",
+        "frozen",
+        "--memory-bank",
+        "data/banks/m3.jsonl",
+        "--sampling-seed",
+        "1"
+      ]
+    },
+    {
+      "name": "m3-seed2",
+      "harness_args": [
+        "--memory-mode",
+        "frozen",
+        "--memory-bank",
+        "data/banks/m3.jsonl",
+        "--sampling-seed",
+        "2"
+      ]
+    },
+    {
+      "name": "m3-seed3",
+      "harness_args": [
+        "--memory-mode",
+        "frozen",
+        "--memory-bank",
+        "data/banks/m3.jsonl",
+        "--sampling-seed",
+        "3"
+      ]
+    },
+    {
+      "name": "m5-seed1",
+      "harness_args": [
+        "--memory-mode",
+        "frozen",
+        "--memory-bank",
+        "data/banks/m5.jsonl",
+        "--sampling-seed",
+        "1"
+      ]
+    },
+    {
+      "name": "m5-seed2",
+      "harness_args": [
+        "--memory-mode",
+        "frozen",
+        "--memory-bank",
+        "data/banks/m5.jsonl",
+        "--sampling-seed",
+        "2"
+      ]
+    },
+    {
+      "name": "m5-seed3",
+      "harness_args": [
+        "--memory-mode",
+        "frozen",
+        "--memory-bank",
+        "data/banks/m5.jsonl",
+        "--sampling-seed",
+        "3"
+      ]
+    }
+  ],
+  "vllm_venv_python": "3.12",
+  "cost_from": "devspeed_v085_qwen7b_vdb80"
+}

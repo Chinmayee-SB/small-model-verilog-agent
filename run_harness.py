@@ -168,6 +168,12 @@ def main() -> None:
         help="max approx. tokens of retrieved memory per prompt, same for every condition",
     )
     parser.add_argument(
+        "--memory-retrieval",
+        default="similar",
+        choices=["similar", "random"],
+        help="similar = embedding retrieval; random = M6 control (random lessons, same cap)",
+    )
+    parser.add_argument(
         "--memory-export",
         default=None,
         help="write this run's lessons from solved tasks to a JSONL bank (to build M1)",
@@ -249,6 +255,7 @@ def main() -> None:
             memory_mode=args.memory_mode,
             memory_bank=Path(args.memory_bank) if args.memory_bank else None,
             memory_token_cap=args.memory_token_cap,
+            memory_retrieval=args.memory_retrieval,
             memory_export=Path(args.memory_export) if args.memory_export else None,
         )
     )

@@ -83,6 +83,8 @@ class HarnessConfig:
     memory_mode: str = "online"
     memory_bank: Optional[Path] = None
     memory_token_cap: int = 600
+    # "similar" = embedding retrieval; "random" = M6 control (same bank and cap)
+    memory_retrieval: str = "similar"
     memory_export: Optional[Path] = None
 
 
@@ -267,6 +269,8 @@ class HarnessController:
             raise ValueError("task_order must be 'original', 'reverse', or 'random'")
         if config.memory_mode not in {"online", "frozen", "off"}:
             raise ValueError("memory_mode must be 'online', 'frozen' or 'off'")
+        if config.memory_retrieval not in {"similar", "random"}:
+            raise ValueError("memory_retrieval must be 'similar' or 'random'")
         if config.memory_mode == "frozen" and config.memory_bank is None:
             raise ValueError("memory_mode 'frozen' needs memory_bank")
         self.memory_bank = (
@@ -1202,7 +1206,12 @@ class HarnessController:
         if self.memory_bank is not None:
             lessons += [
                 (l.id, l.text)
-                for l in self.memory_bank.retrieve(task.spec, token_cap=cap)
+                for l in self.memory_bank.retrieve(
+                    task.spec,
+                    token_cap=cap,
+                    mode=self.config.memory_retrieval,
+                    seed=self.config.sampling_seed,
+                )
             ]
         if self.config.memory_mode == "online":
             used = sum(len(t) // 4 for _, t in lessons)
@@ -1255,6 +1264,7 @@ class HarnessController:
             "memory_mode": self.config.memory_mode,
             "memory_bank": str(self.config.memory_bank or ""),
             "memory_token_cap": self.config.memory_token_cap,
+            "memory_retrieval": self.config.memory_retrieval,
             "timestamp": datetime.now().isoformat(timespec="seconds"),
             "finished_design": finished_task,
             "finished_tasks": list(getattr(self, "_finished_tasks", [])),

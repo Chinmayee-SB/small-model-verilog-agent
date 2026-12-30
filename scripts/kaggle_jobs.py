@@ -184,6 +184,11 @@ def cmd_package(args) -> Path:
                 if not (REPO / "data" / name).exists():
                     raise SystemExit(f"data/{name} missing: run scripts/phase3/make_dev_benchmark.py")
                 out.add(REPO / "data" / name, arcname=f"data/{name}")
+        # Frozen memory banks (git-ignored) go in only when the job uses them.
+        if "data/banks/" in json.dumps(job):
+            if not (REPO / "data" / "banks").exists():
+                raise SystemExit("data/banks missing: run scripts/phase5/build_banks.py")
+            out.add(REPO / "data" / "banks", arcname="data/banks")
         prior = RESULTS / args.run_id / f"c{args.chunk}" / "out" / "result"
         if prior.exists():
             out.add(prior, arcname="resume_results")
