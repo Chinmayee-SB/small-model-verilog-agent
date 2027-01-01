@@ -125,15 +125,36 @@ def run_work_queue(job: dict, urls: list[str], out: Path) -> list[int]:
     codes: list[int] = []
     lock = threading.Lock()
 
+    def healthy(url: str) -> bool:
+        import urllib.request
+
+        try:
+            with urllib.request.urlopen(url.rstrip("/") + "/models", timeout=10) as r:
+                return r.status == 200
+        except Exception:
+            return False
+
+    def live_url(w: int):
+        # Prefer this worker's own server; fall back to any live one.
+        order = urls[w % len(urls):] + urls[: w % len(urls)]
+        return next((u for u in order if healthy(u)), None)
+
     def worker(w: int) -> None:
         env = dict(os.environ)
-        if urls:
-            env["RTL_BASE_URL"] = urls[w % len(urls)]
         while True:
             try:
-                _, rid, ts, hargs = q.get_nowait()
+                item = q.get_nowait()
             except queue.Empty:
                 return
+            _, rid, ts, hargs = item
+            if urls:
+                url = live_url(w)
+                if url is None:
+                    # No model server left: stop instead of failing every item.
+                    q.put(item)
+                    log(f"worker {w}: no live model server; stopping")
+                    return
+                env["RTL_BASE_URL"] = url
             if time.time() > deadline:
                 log(f"time budget reached; leaving {rid} for a rerun")
                 continue
@@ -145,6 +166,11 @@ def run_work_queue(job: dict, urls: list[str], out: Path) -> list[int]:
                    "--run_id", rid, "--resume", "--stop-after-minutes", str(left), *hargs]
             with open(out / "logs" / f"{rid}.log", "w") as fh:
                 rc = subprocess.run(cmd, env=env, stdout=fh, stderr=subprocess.STDOUT).returncode
+            if rc != 0 and urls and not healthy(env["RTL_BASE_URL"]):
+                # The server died under this item: put it back for a live one.
+                log(f"{rid}: server {env['RTL_BASE_URL']} down; requeued")
+                q.put(item)
+                continue
             with lock:
                 codes.append(rc)
                 done = len(codes)

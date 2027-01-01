@@ -47,6 +47,22 @@ class MemoryBank:
             if not str(e.get("text", "")).strip():
                 raise ValueError(f"{self.path}: entry {e['id']} has no text")
         self._store: Optional[VectorStore] = None
+        # Optional precomputed ranking (<bank>.rank.json, from
+        # scripts/phase5/precompute_retrieval.py): sha256(query) -> [[id, score]].
+        # Lets parallel workers skip loading the embedding model.
+        rank_path = self.path.with_suffix(".rank.json")
+        self._rank = json.loads(rank_path.read_text()) if rank_path.exists() else {}
+        self._by_id = {e["id"]: e for e in self.entries}
+
+    @staticmethod
+    def query_key(query: str) -> str:
+        return hashlib.sha256(query.encode("utf-8")).hexdigest()
+
+    def rank(self, query: str, top_k: int = 20) -> list[tuple[float, dict]]:
+        cached = self._rank.get(self.query_key(query))
+        if cached is not None:
+            return [(score, self._by_id[i]) for i, score in cached[:top_k]]
+        return list(self._index().query(query, top_k=top_k))
 
     def _index(self) -> VectorStore:
         if self._store is None:
@@ -67,7 +83,7 @@ class MemoryBank:
             random.Random(int(h[:16], 16)).shuffle(order)
             ranked = [(0.0, e) for e in order]
         elif mode == "similar":
-            ranked = self._index().query(query, top_k=top_k)
+            ranked = self.rank(query, top_k=top_k)
         else:
             raise ValueError(f"unknown retrieval mode {mode!r}")
         picked, used = [], 0
