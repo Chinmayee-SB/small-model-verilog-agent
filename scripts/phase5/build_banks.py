@@ -10,9 +10,14 @@ Structured entries carry their tags in the text the model sees, so the
 harness needs no special case. data/banks/ is git-ignored (lessons are
 derived from VerilogDB build tasks); bank_manifest.json records the hashes.
 
-  python scripts/phase5/build_banks.py
+  python scripts/phase5/build_banks.py                 # v0 -> m2..m5.jsonl
+  python scripts/phase5/build_banks.py --version v1    # v1 -> m3_v1, m4_v1, m5_v1
+
+v1 = rules memory_banks/m4_expert_rules_v1.jsonl (36 rules) and lessons
+result/m3build/m3_bank_v1.jsonl (the ECE lead's tag changes). v0 files are
+left untouched because the Gate 2 v0 run used them.
 """
-import hashlib, json, subprocess
+import argparse, hashlib, json, subprocess
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -38,25 +43,30 @@ def write(name, entries):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--version", choices=["v0", "v1"], default="v0")
+    ver = ap.parse_args().version
+    sfx = "" if ver == "v0" else f"_{ver}"
     OUT.mkdir(parents=True, exist_ok=True)
-    m3 = load(REPO / "result/m3build/m3_bank.jsonl")
+    m3 = load(REPO / f"result/m3build/m3_bank{sfx}.jsonl")
     ids = {e["id"] for e in m3}
     m2 = [e for e in load(REPO / "result/m2build/m2_bank_raw.jsonl") if e["id"] in ids]
-    rules_path = REPO / "memory_banks/m4_expert_rules.jsonl"
+    rules_path = REPO / f"memory_banks/m4_expert_rules{sfx}.jsonl"
     m4 = load(rules_path)
     rules_commit = subprocess.run(["git", "log", "-1", "--format=%h", "--", str(rules_path)],
                                   cwd=REPO, capture_output=True, text=True).stdout.strip()
     m3s = [structured(e) for e in m3]
     m4s = [structured(e) for e in m4]
     manifest = {
-        "rules_version": f"v0 (commit {rules_commit}, not frozen)",
-        "M2": write("m2", m2),
-        "M3": write("m3", m3s),
-        "M4": write("m4", m4s),
-        "M5": write("m5", m3s + m4s),
-        "M6": "data/banks/m3.jsonl with --memory-retrieval random",
+        "rules_version": f"{ver} (commit {rules_commit or 'uncommitted'}, not frozen)",
+        "M3": write(f"m3{sfx}", m3s),
+        "M4": write(f"m4{sfx}", m4s),
+        "M5": write(f"m5{sfx}", m3s + m4s),
+        "M6": f"data/banks/m3{sfx}.jsonl with --memory-retrieval random",
     }
-    (OUT / "bank_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    if ver == "v0":
+        manifest = {"M2": write("m2", m2), **manifest}
+    (OUT / f"bank_manifest{sfx}.json").write_text(json.dumps(manifest, indent=2) + "\n")
     print(json.dumps(manifest, indent=2))
 
 
